@@ -191,3 +191,8 @@ C-190,臨床,C01AA05,,年齡+日劑量,>=65;>0.125 MG,黃,65 歲以上 digoxin �
 C-191,臨床,C08DA C08DB,,年齡+同處方,>=65;C07,黃,65 歲以上 β 阻斷劑＋diltiazem／verapamil：老人較易心搏過緩與房室傳導阻滯，請詢問有無頭暈、昏厥、異常疲倦或脈搏過慢,美國仿單（verapamil 7.4、diltiazem）；藥師審核意見（C-062 升一級）
 C-192,臨床,C08DA C08DB,,診斷,I50 I11.0 I13.0 I13.2,黃,Diltiazem／verapamil＋心衰竭：射出分率低下的心衰竭應避免（可能使心衰竭惡化）,Beers 2023 表 3；心衰竭指引（2026 歐洲版：射出分率低下不建議 verapamil、diltiazem）
 C-193,臨床,B01AC04 B01AC05 B01AC06 B01AC07 B01AC22 B01AC23 B01AC24 B01AC30 N02BA01,,診斷,I60-I62,黃,抗血小板藥＋非創傷性顱內出血（蜘蛛膜下腔、腦內、硬腦膜下出血）：慢箋上多為病史，請確認出血已穩定、醫師知悉並評估過使用；ticagrelor 禁用於顱內出血病史、prasugrel 禁用於中風病史,美國仿單（clopidogrel 禁忌：活動性出血如顱內出血；ticagrelor 禁忌：顱內出血病史；prasugrel 禁忌：中風病史）；藥師審核意見（慢箋多為病史，維持黃色）
+C-194,臨床,B01AC04 B01AC06 B01AC22 B01AC24 N02BA01,,診斷+未同處方,K25-K28;A02BC A02BA,灰,抗血小板藥＋消化性潰瘍，同處方沒有胃藥（PPI／H2 阻斷劑）：出血風險，請確認是否由其他處方領取胃藥,STOPP v3（待藥師判斷）
+C-195,臨床,M03BA M03BB M03BC M03BX08,,年齡,>=65,灰,65 歲以上使用肌肉鬆弛劑（chlorzoxazone、methocarbamol、orphenadrine、cyclobenzaprine 等）：抗膽鹼作用、鎮靜與跌倒，老人應避免,Beers 2023 表 2
+C-196,臨床,C03DA01,,同處方,C09CA03,黃,Valsartan＋spironolactone：併用會增加高血鉀風險，請確認近期血鉀、腎功能，以及開始或調整劑量後的監測安排,美國 spironolactone 仿單 §5.1、§7.1
+C-197,臨床,C10AA05,,同處方,M04AC01,黃,Atorvastatin＋colchicine：併用曾有肌病變與橫紋肌溶解報告，請確認併用必要性，留意肌肉疼痛、無力或深色尿,美國 atorvastatin 仿單 §7.1（Colchicine）
+C-198,臨床,C01BD07,,診斷,I50 I11.0 I13.0 I13.2,黃,Dronedarone＋心衰竭：NYHA 第 IV 級或近期失償住院的心衰竭禁用（死亡率加倍），請確認心衰竭嚴重度與近期是否住院,美國仿單黑框與禁忌（DailyMed Multaq 2025-05）
