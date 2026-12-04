@@ -113,20 +113,28 @@ function finishScan() {
   if (!text.includes(';')) { say('這不是處方 QR（沒有以分號分隔的欄位），沒有記錄。', 'warn'); return; }
   void queue.enqueue(isCurrent => record(text, isCurrent));
 }
-// Composition only happens with the Chinese IME on: drop what it composes and say how to switch to 英數.
-scan.addEventListener('compositionstart', () => {
+/**
+ * The Chinese IME composes what it intercepts into 注音 or 漢字: drop that and say how to switch to 英數. Android keyboards
+ * (Gboard, Samsung and others) compose every word, digits and Latin letters too; that is ordinary typing and is kept.
+ */
+const imeText = (text: string) => /[^\x00-\x7f]/.test(text);
+function imeIntercepted() {
   imeAt = performance.now();
   clearScan();
   say(imeWarning, 'warn');
+}
+scan.addEventListener('compositionupdate', event => { if (imeText(event.data ?? '')) imeIntercepted(); });
+scan.addEventListener('compositionend', event => {
+  if (imeText(event.data ?? '') || imeText(scan.value)) {
+    imeIntercepted();
+    scan.value = '';
+    return;
+  }
+  // The input events during a composition were skipped; take the committed text now.
+  takeInput();
 });
-scan.addEventListener('compositionend', () => {
-  imeAt = performance.now();
-  clearScan();
-  scan.value = '';
-  say(imeWarning, 'warn');
-});
-scan.addEventListener('input', event => {
-  if ((event as InputEvent).isComposing || !scan.value) return;
+function takeInput() {
+  if (!scan.value) return;
   // The QR never stays in the field: each keystroke moves into the buffer.
   scanBuffer += scan.value;
   scan.value = '';
@@ -138,6 +146,10 @@ scan.addEventListener('input', event => {
     return;
   }
   scanTimer = setTimeout(finishScan, 400);
+}
+scan.addEventListener('input', event => {
+  if ((event as InputEvent).isComposing) return;
+  takeInput();
 });
 scan.addEventListener('paste', event => {
   event.preventDefault();
