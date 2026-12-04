@@ -630,20 +630,27 @@ function validateManualDate() {
   }
 }
 date.addEventListener('focus', () => date.select());
-// Composition only happens with the Chinese IME on: drop what it composes and say how to switch to 英數.
-date.addEventListener('compositionstart', () => {
+/**
+ * The Chinese IME composes what it intercepts into 注音 or 漢字: drop that and say how to switch to 英數. Android keyboards
+ * (Gboard, Samsung and others) compose every word, digits and Latin letters too; that is ordinary typing and is kept.
+ */
+const imeText = (text: string) => /[^\x00-\x7f]/.test(text);
+function imeIntercepted() {
   imeAt = performance.now();
   clearScan();
   status.textContent = imeWarning();
+}
+date.addEventListener('compositionupdate', event => { if (imeText(event.data ?? '')) imeIntercepted(); });
+date.addEventListener('compositionend', event => {
+  if (imeText(event.data ?? '') || imeText(date.value)) {
+    imeIntercepted();
+    date.value = '';
+    return;
+  }
+  // The input events during a composition were skipped; take the committed text now.
+  takeInput();
 });
-date.addEventListener('compositionend', () => {
-  imeAt = performance.now();
-  clearScan();
-  date.value = '';
-  status.textContent = imeWarning();
-});
-date.addEventListener('input', event => {
-  if ((event as InputEvent).isComposing) return;
+function takeInput() {
   date.setCustomValidity('');
   datePicker.value = '';
   // An input that only empties the field (as after a composition) keeps the IME warning.
@@ -661,6 +668,10 @@ date.addEventListener('input', event => {
     }
     scanTimer = setTimeout(() => finishScan(), 400);
   }
+}
+date.addEventListener('input', event => {
+  if ((event as InputEvent).isComposing) return;
+  takeInput();
 });
 date.addEventListener('paste', event => {
   const value = event.clipboardData?.getData('text') ?? '';
