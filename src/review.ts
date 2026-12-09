@@ -6,7 +6,7 @@ import { CATEGORIES, KINDS } from './rx-check';
 import { legacyId } from './rx-ids';
 import { CATALOG_FORMAT, CHOICES, MAX_LINKS, PROPOSALS_CAT, FRESH_DAYS, REVIEW_LEVEL_TABS as LEVEL_TABS, inReviewCategory as inCat, inReviewBatch as inBatch, inReviewTab as inTab,
   reviewBatchAge, reviewBatches, reviewChoiceLabel, cleanName, closed, done, linkLabel, linksText, mergeVotes, parseLinks, preReviewer, proposalItem, reviewerId, splitVotes, stale, tally,
-  agreedWithComment, teamState, teamStatus, teamVotesFor, voteRequest, votesFor, withLinks, type Catalog, type Chip, type Choice, type Item, type Link, type Reviewer, type TeamState, type TeamStatus, type Vote, type Votes } from './review-model';
+  agreedWithComment, inMyReviewList, teamState, teamStatus, teamVotesFor, voteRequest, votesFor, withLinks, type Catalog, type Chip, type Choice, type Item, type Link, type Reviewer, type TeamState, type TeamStatus, type Vote, type Votes } from './review-model';
 
 // The pharmacists' review page. The rule catalog comes with the site (public/assets/rx/review.json, written by
 // npm run rx-review-page); the team's votes and the weekly proposals come from the team's sheet (docs/rx-review-apps-script.gs),
@@ -15,7 +15,7 @@ import { CATALOG_FORMAT, CHOICES, MAX_LINKS, PROPOSALS_CAT, FRESH_DAYS, REVIEW_L
 // 紅色／黃色警示 cut across the tables: the cautions at that level, so the heavier warnings are found and reviewed first.
 const TABLES: [string, string][] = [['all', '全部'], ['red', '紅色警示'], ['yellow', '黃色警示'], ['proposals', '提案'], ['indications', '適應症'], ['co', '同處方'], ['cautions', '注意事項'],
   ['specialty', '科別常用'], ['classes', '藥品分類'], ['settings', '設定'], ['questions', '待決定']];
-const FILTERS: [string, string][] = [['todo', '我的待審'], ['all', '全部'], ['split', '有分歧'], ['agreed', '達門檻'], ['attention', '需特別注意'], ['closed', '已結案'], ['retired', '已刪除']];
+const FILTERS: [string, string][] = [['todo', '我的待審＋預審參考'], ['all', '全部'], ['split', '有分歧'], ['agreed', '達門檻'], ['attention', '需特別注意'], ['closed', '已結案'], ['retired', '已刪除']];
 /** The tabs on the bar: everything, or the cautions of one warning level. The other tables keep their names for the copied results. */
 const TABS = TABLES.filter(([table]) => table === 'all' || table in LEVEL_TABS);
 const BATCH_AGES = [['new', '新批次'], ['old', '舊批次']] as const;
@@ -327,7 +327,7 @@ function visible(item: Item): boolean {
   if (view.cat && !inCat(item, view.cat)) return false;
   if (view.kind && !(item.kinds ?? []).includes(view.kind)) return false;
   const status = statusOf(item);
-  if (view.filter === 'todo' && done(item, mine[item.id])) return false;
+  if (view.filter === 'todo' && !inMyReviewList(item, mine[item.id], status, preShownOn(item).length > 0)) return false;
   if (view.filter === 'split' && status !== '有分歧') return false;
   if (view.filter === 'agreed' && status !== '達門檻') return false;
   if (view.filter === 'closed' && status !== '已結案') return false;

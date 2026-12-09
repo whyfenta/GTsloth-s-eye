@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { agreedWithComment, cleanLinks, closed, done, inReviewBatch, inReviewCategory, inReviewTab, linkLabel, linksText, mergeVotes, parseLinks, preReviewer, proposalItem, reviewBatches, reviewChoiceLabel, reviewerId, splitVotes, stale, tally, teamState, teamStatus, teamVotesFor, voteRequest, votesFor, REVIEW_FORMAT, type Item, type Vote } from '../src/review-model';
+import { agreedWithComment, cleanLinks, closed, done, inReviewBatch, inReviewCategory, inMyReviewList, inReviewTab, linkLabel, linksText, mergeVotes, parseLinks, preReviewer, proposalItem, reviewBatches, reviewChoiceLabel, reviewerId, splitVotes, stale, tally, teamState, teamStatus, teamVotesFor, voteRequest, votesFor, REVIEW_FORMAT, type Item, type Vote } from '../src/review-model';
 import { ruleId } from '../src/rx-ids';
 import { proposalProblems, proposalsCsv, proposalsOfRows, publishedProposals, PROPOSAL_COLUMNS, PROPOSALS_FORMAT, type Proposal } from '../src/rx-proposals';
 
@@ -42,6 +42,15 @@ assert.deepEqual(Object.keys(withPre.team), ['a']);
 assert.deepEqual(Object.keys(withPre.pre), ['x']);
 assert.equal(teamStatus(item(), withPre.team, 2), '審核中', 'the pre-review opinion is not a split');
 assert.equal(teamStatus(item(), splitVotes({ a: vote('同意'), x: vote('同意') }, who => preReviewer(names[who])).team, 2), '審核中', 'nor does its agreement count toward the quorum');
+
+// Current AI advice stays available while the team still needs to review; the personal vote still counts as done.
+assert.equal(inMyReviewList(item(), vote('同意'), '審核中', true), true);
+assert.equal(done(item(), vote('同意')), true);
+assert.equal(inMyReviewList(item(), vote('同意'), '有分歧', true), true);
+assert.equal(inMyReviewList(item(), vote('同意'), '審核中', false), false);
+assert.equal(inMyReviewList(item(), vote('同意'), '達門檻', true), false);
+assert.equal(inMyReviewList(item(), undefined, '達門檻', true), true, 'still waiting on this reviewer personally');
+assert.equal(inMyReviewList(item({ outcome: '照原樣結案' }), undefined, '已結案', true), false);
 
 // Evidence links: one a line, a short label then an https address; anything else is counted and not kept.
 const typed = parseLinks('仿單：https://mcp.fda.gov.tw/im_detail/A123\n\nhttps://www.nice.org.uk/guidance/ng28?x=1#s2\nFDA label https://www.accessdata.fda.gov/a.pdf\n'
