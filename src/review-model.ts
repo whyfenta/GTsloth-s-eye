@@ -99,6 +99,13 @@ export function tally(item: Item, votes: Record<string, Vote> | undefined): Tall
   return result;
 }
 export type TeamStatus = '已結案' | '達門檻' | '有分歧' | '審核中' | '未審';
+/** Keep current AI advice available in the list while the team is still deciding, without
+ * putting an already-voted item back into the personal card queue or pending count. */
+export function inMyReviewList(item: Item, mine: Vote | undefined, status: TeamStatus, hasPre: boolean): boolean {
+  if (closed(item)) return false;
+  return !done(item, mine) || (hasPre && status !== '達門檻');
+}
+
 /**
  * Where the team stands: agreed (enough reviewers agree and nobody objects or has another opinion), split (someone objects or
  * has an opinion: the owner decides), under way, or untouched. Reaching the quorum changes nothing by itself: the rule tables
