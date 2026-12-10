@@ -31,6 +31,8 @@
             </div>
             <p id="date-help" class="hint"><span class="calc-only">點此欄位直接掃碼，或按右側日曆選擇日期。</span><span class="slip-only">如病患/家屬多張處方有區間重疊，可在此連續刷入。<span data-camera hidden>手機可按右側相機鈕掃描，掃到處方 QR 即關閉鏡頭、回到憑單。</span></span><span class="batch-only">下班前把今天的處方 QR 連續刷進來，每刷一張右側加一張，同一張重刷不會重複加入；處方有兩個 QR 時先刷第 1 個、再刷第 2 個。不限處方類型與天數，白天已列印憑單的處方再刷一次也沒關係，每週整理時會去掉重複。</span></p>
             <p id="qr-status" class="hint" role="status" aria-live="polite"></p>
+            <div id="qr-fallback" class="camera-fallback slip-only" hidden><button type="button" id="qr-photo-button">改用拍照掃描</button><a id="qr-external" class="camera-fallback-external" hidden>用手機的瀏覽器開啟</a></div>
+            <input id="qr-photo" class="photo-input" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" />
             <div class="calc-only">
               <label for="days">給藥日份</label><select id="days" required><option value="">請選擇</option><option value="28">28 天</option><option value="29">29 天</option><option value="30">30 天</option></select>
               <label for="count">可調劑次數</label><select id="count"><option value="">自動判斷</option><option value="2">2 次</option><option value="3">3 次</option></select>
