@@ -3,6 +3,7 @@ import { addDays, dial, rangeDays, shortDate, taiwanToday, dayNumber, type DateR
 import { firstPart, parsePrescription, parsePrescriptionDrugs, parsePrescriptionSlip, prescriptionText, type PrescriptionQR } from './prescription-qr';
 import { addDrugs, addPrescription, rejectScan, type Scanned } from './slip-ui';
 import { batchEntered, batchOn, batchScan } from './batch-ui';
+import { externalBrowserUrl, inAppBrowser } from './in-app';
 
 declare const __APP_VERSION__: string;
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,11 +16,18 @@ const status = element('qr-status');
 const datePicker = element<HTMLInputElement>('date-picker');
 const grid = element('calculator-grid');
 const cameraButton = element<HTMLButtonElement>('qr-camera');
+const cameraFallback = element('qr-fallback');
+const photoInput = element<HTMLInputElement>('qr-photo');
+const externalLink = element<HTMLAnchorElement>('qr-external');
 /**
- * A phone (touch first, with a camera the page may ask for: https only) can scan in 憑單 with its camera; a desktop keeps to the
- * keyboard scanner. The camera view is a modal dialog, which iOS has from 15.4.
+ * A phone (touch first) can scan in 憑單 with its camera; a desktop keeps to the keyboard scanner. The live camera needs a page the
+ * browser lets ask for it (https only) and a modal dialog for its view, which iOS has from 15.4. Without them, or once an app's own
+ * browser has turned the camera down (see in-app.ts), the camera button takes a photo with the phone's camera app instead.
  */
-const camera = typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof HTMLDialogElement === 'function' && matchMedia('(pointer: coarse)').matches;
+const liveCamera = typeof navigator.mediaDevices?.getUserMedia === 'function' && typeof HTMLDialogElement === 'function';
+const camera = matchMedia('(pointer: coarse)').matches;
+const inApp = inAppBrowser(navigator.userAgent);
+let photoOnly = !liveCamera;
 for (const node of document.querySelectorAll<HTMLElement>('[data-camera]')) node.hidden = !camera;
 /** 批次蒐集 is for the store's desktop and its keyboard scanner at the end of a shift; a phone is not offered it. */
 const batch = batchOn && !matchMedia('(pointer: coarse)').matches;
@@ -482,6 +490,7 @@ function render(input: DialInput) {
   }
 }
 function clearScan() {
+  cameraFallback.hidden = true;
   clearTimeout(scanTimer);
   scanBuffer = '';
   date.placeholder = mode === 'batch' ? '點這裡，再用掃碼機連續刷處方 QR' : mode === 'slip' ? camera ? '按右側相機掃描處方 QR' : '掃描處方 QR' : '掃碼或選擇日期';
@@ -595,13 +604,15 @@ function slipScan(scanned: string, viaCamera = false, scannedCodes = 1): Scanned
  */
 let cameraOpening = false;
 cameraButton.addEventListener('click', async () => {
+  // The file input opens only within the tap itself, before anything is awaited.
+  if (photoOnly) { clearScan(); status.textContent = ''; photoInput.click(); return; }
   // The reader loads on the first tap; a second tap meanwhile must not open a second camera. Once open, the camera view is modal.
   if (cameraOpening) return;
   cameraOpening = true;
   clearScan();
   status.textContent = '開啟相機中…';
-  let scanQR: typeof import('./qr-camera').scanQR;
-  try { ({ scanQR } = await import('./qr-camera')); }
+  let scanQR: typeof import('./qr-camera').scanQR, isDenied: typeof import('./qr-camera').isDenied;
+  try { ({ scanQR, isDenied } = await import('./qr-camera')); }
   catch { status.textContent = '相機掃描載入失敗，請重新整理頁面後再試。'; return; }
   finally { cameraOpening = false; }
   status.textContent = '';
@@ -611,11 +622,47 @@ cameraButton.addEventListener('click', async () => {
       const text = prescriptionText(bytes);
       return text === undefined ? undefined : { text, codes };
     }, { title: '將處方箋上的 QR 放進框內', other: '這不是處方 QR，請對準處方箋上的 QR。' });
-  } catch (error) { status.textContent = (error as Error).message; return; }
+  } catch (error) { cameraFailed(error, isDenied(error)); return; }
   if (scanned === undefined) return; // Closed without a scan.
+  cameraScanned(scanned);
+});
+function cameraScanned(scanned: { text: string; codes: number }) {
   const added = slipScan(scanned.text, true, scanned.codes);
   status.textContent = added.message;
   (added.card ?? status).scrollIntoView({ behavior: 'smooth', block: added.card ? 'start' : 'center' });
+}
+/**
+ * The live camera did not open: offer a photo from the phone's camera app instead. An app's own browser that turned it down will
+ * not ask again, so there the camera button takes photos from now on, and LINE can open the page in the phone's own browser.
+ */
+function cameraFailed(error: unknown, denied: boolean) {
+  if (denied && inApp) {
+    photoOnly = true;
+    status.textContent = inApp === 'line'
+      ? 'LINE 內建的瀏覽器不讓網頁使用相機。請改用拍照掃描，或用手機的瀏覽器開啟本頁。'
+      : '這個 App 內建的瀏覽器不讓網頁使用相機。請改用拍照掃描，或從右上角選單選「以瀏覽器開啟」。';
+  } else status.textContent = (error as Error).message;
+  externalLink.hidden = inApp !== 'line';
+  if (inApp === 'line') externalLink.href = externalBrowserUrl(location.href);
+  cameraFallback.hidden = false;
+}
+element('qr-photo-button').addEventListener('click', () => photoInput.click());
+photoInput.addEventListener('change', async () => {
+  const file = photoInput.files?.[0];
+  photoInput.value = ''; // The same photo picked again is read again.
+  if (!file) return;
+  status.textContent = '讀取照片中…';
+  let readPhoto: typeof import('./qr-photo').readPhoto;
+  try { ({ readPhoto } = await import('./qr-photo')); }
+  catch { status.textContent = '拍照掃描載入失敗，請重新整理頁面後再試。'; return; }
+  const result = await readPhoto(file, (bytes, codes) => {
+    const text = prescriptionText(bytes);
+    return text === undefined ? undefined : { text, codes };
+  }, '這不是處方 QR，請拍處方箋上的 QR。')
+    .catch(() => ({ note: '無法讀取這張照片，請再拍一次。' }));
+  if ('note' in result) { status.textContent = result.note; return; }
+  cameraFallback.hidden = true;
+  cameraScanned(result.value);
 });
 function validateManualDate() {
   if (!date.value) { datePicker.value = ''; return; }

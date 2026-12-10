@@ -14,6 +14,8 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   if (text) node.textContent = text;
   return node;
 }
+/** A camera turned down by the browser, the app around it or the user (NotAllowedError, SecurityError); the caller says what to do. */
+export const isDenied = (error: unknown) => (error as { denied?: boolean } | undefined)?.denied === true;
 function cameraError(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') return '無法使用相機：請在瀏覽器或手機設定允許這個網站使用相機，再按一次相機鈕。';
@@ -30,7 +32,7 @@ function focusContinuously(track: MediaStreamTrack | undefined) {
  * Opens the back camera full screen and reads QR codes until read gives a value for one (for linked codes, for all of them joined,
  * with codes their number); a QR it turns down shows texts.other
  * and the camera keeps looking. Resolves with that value, or undefined when closed (the button, Esc or back, or leaving the
- * page); rejects with a message when the camera cannot open. Frames are read in this page only, never kept or sent, and the
+ * page); rejects with a message when the camera cannot open, marked denied (see isDenied) when it was not allowed. Frames are read in this page only, never kept or sent, and the
  * camera is off as soon as this settles.
  */
 export function scanQR<T>(read: (bytes: Uint8Array, codes: number) => T | undefined, texts: CameraTexts): Promise<T | undefined> {
@@ -57,7 +59,7 @@ export function scanQR<T>(read: (bytes: Uint8Array, codes: number) => T | undefi
   let stream: MediaStream | undefined;
   let settled = false;
   return new Promise<T | undefined>((resolve, reject) => {
-    const finish = (value?: T, error?: string) => {
+    const finish = (value?: T, error?: string, denied = false) => {
       if (settled) return;
       settled = true;
       stream?.getTracks().forEach(track => track.stop());
@@ -66,7 +68,7 @@ export function scanQR<T>(read: (bytes: Uint8Array, codes: number) => T | undefi
       window.removeEventListener('pagehide', closeNow);
       if (dialog.open) dialog.close();
       dialog.remove();
-      if (error) reject(new Error(error)); else resolve(value);
+      if (error) reject(Object.assign(new Error(error), { denied })); else resolve(value);
     };
     const closeNow = () => finish();
     const hidden = () => { if (document.hidden) finish(); };
@@ -114,6 +116,9 @@ export function scanQR<T>(read: (bytes: Uint8Array, codes: number) => T | undefi
         note.textContent = '';
         scan();
       })
-      .catch(error => finish(undefined, cameraError(error)));
+      .catch(error => {
+        const name = error instanceof DOMException ? error.name : '';
+        finish(undefined, cameraError(error), name === 'NotAllowedError' || name === 'SecurityError');
+      });
   });
 }
