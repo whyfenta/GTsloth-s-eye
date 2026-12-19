@@ -10,6 +10,7 @@ import { postAppsScript } from './apps-script';
 import { scanKey, type Recorded } from './prescription-sample';
 import { lineFacts } from './rx-sample';
 import { loadProducts } from './products';
+import type { Product } from './slip-model';
 import { splitFields } from './prescription-qr';
 import { SAMPLE_ENDPOINT, samplesOn } from './sample-config';
 import { SampleQueue } from './sample-queue';
@@ -32,7 +33,7 @@ const queue = new SampleQueue();
 const rxOn = rxCheckOn(location.search);
 let rxData: RxData | undefined;
 let rxError = '';
-let catalog: Map<string, unknown[]> | undefined;
+let catalog: Map<string, Product[]> | undefined;
 let sending = false;
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {

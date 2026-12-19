@@ -12,9 +12,9 @@ export interface MissingItem { code: string; name: string; quantity: string; not
 /**
  * A store product (六碼) for a prescribed 健保碼. name drops the package spec to fit the slip; full keeps it to tell packs apart.
  * replaced: the prescribed code belongs to a 六碼 now replaced by this one (改用六碼); sku is the original 六碼, code this
- * product's own, newer 健保碼.
+ * product's own, newer 健保碼. pack: found by 藥證 (findProducts), the map's own 健保碼 for this 六碼, another pack of the drug.
  */
-export interface Product { sku: string; name: string; full: string; replaced?: { sku: string; code: string } }
+export interface Product { sku: string; name: string; full: string; replaced?: { sku: string; code: string }; pack?: string }
 /** Pickup dates agreed with the patient in place of the calculated trip windows, which stay the default. */
 export interface TripDates { second?: DateRange; third?: DateRange }
 export interface SlipForm { phone: string; sms: boolean; call: boolean; note: string; staff: string; missing: MissingItem[]; trips?: TripDates }
@@ -60,6 +60,46 @@ export function productIndex(entries: Iterable<Pick<MapEntry, 'sku' | 'code' | '
     index.set(code, products);
   }
   return index;
+}
+
+/**
+ * Same 藥證 as scripts/nhi-match.ts licence(): the 1st and 3rd–8th characters of a 10-character 健保碼 agree. Pack codes differ
+ * after that (AC40399100 瓶裝 and AC403991G0 排裝), and the 2nd character varies with the price history (A0, AB, AC).
+ */
+export const licence = (code: string): string | undefined => /^[A-Z0-9]{10}$/.test(code) ? code[0] + code.slice(2, 8) : undefined;
+/** The numbers in a 成分 text, so spellings of one drug agree (QUETIAPINE FUMARATE 100 MG and QUETIAPINE (AS FUMARATE) 100 MG). */
+const strengths = (ingredients: string) => (ingredients.match(/\d*\.?\d+/g) ?? []).sort().join(' ');
+const byLicence = new WeakMap<Map<string, Product[]>, Map<string, Product[]>>();
+/**
+ * The 六碼 products for a prescribed 健保碼. The map gives each 六碼 the pack code of the store's own pack, while a prescription may
+ * carry another pack code of the same drug. With no row of its own, the 健保碼 takes the products of the same 藥證 whose own 健保碼
+ * has the same ATC and the same strengths in the 健保 drug list, marked with pack (the map's own 健保碼): one 藥證 can hold
+ * several strengths or a combination (darbepoetin 80 and 120 MCG/ML, carbidopa and carbidopa/levodopa), which stay apart. A code
+ * with a row of its own never falls back, nor does any code while the drug list (drugs, from the rule data) is not loaded.
+ */
+export function findProducts(index: Map<string, Product[]>, code: string, drugs?: Map<string, { atc: string; ingredients: string }>): Product[] {
+  const wanted = code.trim().toUpperCase();
+  const own = index.get(wanted);
+  if (own?.length) return own;
+  const key = licence(wanted), drug = drugs?.get(wanted);
+  if (!key || !drug) return [];
+  let licences = byLicence.get(index);
+  if (!licences) {
+    licences = new Map();
+    for (const [mapped, products] of index) {
+      const k = licence(mapped);
+      if (!k) continue;
+      const list = licences.get(k) ?? [];
+      for (const product of products) if (!list.some(other => other.sku === product.sku)) list.push({ ...product, pack: mapped });
+      licences.set(k, list);
+    }
+    for (const list of licences.values()) list.sort((a, b) => a.sku.localeCompare(b.sku));
+    byLicence.set(index, licences);
+  }
+  return (licences.get(key) ?? []).filter(product => {
+    const other = drugs!.get(product.pack!);
+    return !!other && other.atc === drug.atc && strengths(other.ingredients) === strengths(drug.ingredients);
+  });
 }
 
 /** Windows still ahead of one prescription, each with its dispensing number. */
