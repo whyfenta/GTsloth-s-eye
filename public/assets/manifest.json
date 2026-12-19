@@ -1395,6 +1395,14 @@
       "bytes": 929,
       "sha256": "2edb9f8a2305fe4d2d45737fbd2697078c79ba55e009cebfcc58a547e9019d9e",
       "source": "https://www.nhi.gov.tw/ch/cp-4379-5d212-3280-1.html"
+    },
+    {
+      "path": "rx/supplements.json",
+      "bytes": 5718,
+      "sha256": "63cc68ff587b7378d333bcda5212fccbdd938492a223e05689eaab03173f9aa1",
+      "source": "docs/reference/supplement-hints.csv（本專案的保健提示規則表）",
+      "sourceSha256": "7a3215e46c39582e5c9de1e9e8f8a5fd630ba5fa434f36386768c0406648860e",
+      "conversion": "scripts/rx-assets.ts：逐列檢查後原樣轉成 JSON"
     }
   ]
 }
