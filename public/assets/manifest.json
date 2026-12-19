@@ -1364,8 +1364,8 @@
     },
     {
       "path": "rx/rules.json",
-      "bytes": 88750,
-      "sha256": "d9262fb8fced228e57e1ea7a438ac622b34baaaa25bc4553b13ff6bc549e0d6b",
+      "bytes": 88844,
+      "sha256": "3bc8fa5ec59f416c1a35d8f6acd7d9da8b6b74375dd0645448e38a452bd59f3d",
       "source": "docs/reference/rx-rules/*.csv（本專案的規則表草稿，待藥師審核）",
       "conversion": "scripts/rx-assets.ts：逐列檢查後原樣轉成 JSON"
     },

@@ -3,13 +3,13 @@ C-001,臨床,S01BA,,診斷,B00.5,黃,眼用類固醇＋疱疹性眼疾：上皮�
 C-002,臨床,C07AA,,診斷,J45 J44,紅,非選擇性 β 阻斷劑＋氣喘／COPD：可能誘發支氣管痙攣,仿單禁忌
 C-003,臨床,N07AB,,診斷,N13 K56,黃,Bethanechol＋泌尿道或腸道阻塞：機械性阻塞時禁用，請確認不是阻塞造成,仿單禁忌
 C-004,臨床,N07AB,,診斷,J45 I20-I25 K25-K27 G40 G20 E05,黃,Bethanechol＋氣喘／冠心病／消化性潰瘍／癲癇／巴金森／甲亢：仿單禁忌疾病,仿單禁忌
-C-006,臨床,,METFORMIN,診斷,N18.4 N18.5 N18.6,紅,Metformin＋慢性腎病第 4–5 期：eGFR<30 禁用,仿單禁忌
+C-006,臨床,,METFORMIN,診斷,N18.4 N18.5 N18.6 I12.0 I13.11 I13.2 Z99.2,紅,Metformin＋慢性腎病第 4–5 期：eGFR<30 禁用,仿單禁忌
 C-007,臨床,M01AA M01AB M01AC M01AE M01AG M01AH M01AX01 M01AX02 M01AX07 M01AX17 M01AX91,,診斷,N18 K25-K28 I50,黃,NSAID＋慢性腎病／消化性潰瘍／心衰竭,仿單警語
 C-008,臨床,N04BA,,診斷,H40.2,黃,Levodopa＋隅角閉鎖性青光眼,仿單禁忌
 C-009,臨床,N05BA N05CD N05CF N03AE01,CHLORDIAZEPOXIDE,年齡,>=65,灰,65 歲以上使用 BZD／Z-drug：跌倒與認知風險（老人用藥提醒，預設收合）,Beers 2023 建議避免
 C-010,臨床,N05A,,診斷,F01-F03 G30,黃,抗精神病藥＋失智症：死亡率增加,仿單黑框警語
 C-011,臨床,N03AG,,診斷,O00-O9A Z33 Z34,紅,Valproate＋懷孕：致畸胎,仿單禁忌
-C-012,臨床,C03DA,,診斷,E87.5 N18.4 N18.5 N18.6,黃,醛固酮拮抗劑＋高血鉀／慢性腎病第 4–5 期,仿單
+C-012,臨床,C03DA,,診斷,E87.5 N18.4 N18.5 N18.6 I12.0 I13.11 I13.2 Z99.2,黃,醛固酮拮抗劑＋高血鉀／慢性腎病第 4–5 期,仿單
 C-013,臨床,G04BD02 G04BD04 G04BD06 G04BD07 G04BD08 G04BD09 G04BD10 G04BD11 A03B,PIPOXOLAN,診斷,H40.2 R33,黃,抗膽鹼藥＋隅角閉鎖性青光眼／尿滯留,仿單禁忌
 C-014,臨床,H01BA02,,診斷,E87.1,紅,Desmopressin＋低血鈉,仿單禁忌
 C-015,臨床,H01BA02,,年齡,>=65,黃,65 歲以上使用 desmopressin 治療夜尿：低血鈉風險，請詢問有無噁心、食慾下降、體重增加、倦怠嗜睡等症狀,Beers 2023 建議避免
@@ -32,7 +32,7 @@ C-031,臨床,C09DX04,,同處方,C09A C09B,紅,Sacubitril/valsartan＋ACEI：禁�
 C-032,臨床,G04BE,,同處方,C01DA C01DX16,紅,PDE5 抑制劑＋硝酸鹽類／nicorandil：嚴重低血壓,仿單禁忌
 C-033,臨床,C10AA01 C10AA02 C10BA01 C10BA02,,同處方,J01FA01 J01FA09 J02AB02 J02AC02 C10AB04 L04AD01,紅,Simvastatin／lovastatin＋強效 CYP3A4 抑制劑／gemfibrozil／ciclosporin：肌病變、橫紋肌溶解,仿單禁忌
 C-034,臨床,M04AC01,,同處方,J01FA01 J01FA09 J02AB02 J02AC02 L04AD01 C08DA01 C08DB01,黃,Colchicine＋P-gp／CYP3A4 抑制劑：colchicine 中毒（腹瀉、肌肉無力、骨髓抑制），需減量,仿單警語
-C-035,臨床,M04AC01,,診斷+同處方,N18.3 N18.4 N18.5 N18.6 K70-K77;J01FA01 J01FA09 J02AB02 J02AC02 L04AD01 C08DA01 C08DB01,紅,Colchicine＋P-gp／CYP3A4 抑制劑＋腎或肝功能不全：禁止併用，曾有致死案例,仿單禁忌（C-034 升一級）
+C-035,臨床,M04AC01,,診斷+同處方,N18.3 N18.4 N18.5 N18.6 I12.0 I13.11 I13.2 Z99.2 K70-K77;J01FA01 J01FA09 J02AB02 J02AC02 L04AD01 C08DA01 C08DB01,紅,Colchicine＋P-gp／CYP3A4 抑制劑＋腎或肝功能不全：禁止併用，曾有致死案例,仿單禁忌（C-034 升一級）
 C-036,臨床,M03BX02,,同處方,J01MA02 N06AB08,紅,Tizanidine＋ciprofloxacin／fluvoxamine：禁止併用（tizanidine 濃度大增，低血壓、嗜睡）,仿單禁忌
 C-037,臨床,A03FA03,,同處方,J01FA01 J01FA09 J02AB02 J02AC02,紅,Domperidone＋強效 CYP3A4 抑制劑或會延長 QT 的 macrolide：QT 延長、心律不整,EMA 2014 禁忌
 C-038,臨床,N02CA,,同處方,J01FA01 J01FA09 J02AB02 J02AC02,紅,麥角生物鹼＋強效 CYP3A4 抑制劑：麥角中毒（血管痙攣、肢體缺血）,仿單禁忌（黑框）
@@ -56,7 +56,7 @@ C-055,臨床,G04BD12,,診斷,H40.2,灰,Mirabegron＋隅角閉鎖性青光眼：�
 C-056,臨床,C02CA01 C02CA04 G04CA03,,診斷+年齡,R55;>=65,黃,65 歲以上 α1 阻斷劑（doxazosin、prazosin、terazosin）＋昏厥：可能引發姿勢性低血壓而昏厥,Beers 2023 表 3
 C-057,臨床,M04AB03,,診斷,B15-B19 K70-K77 Z94.4,黃,Benzbromarone＋肝炎、肝病或肝臟移植後：有肝毒性報告，請確認肝功能,仿單禁忌（嚴重肝功能不良）與警語（國內仿單 2026-06 版）；Z94.4 依藥師審核意見
 C-058,臨床,C01BC,,診斷,I50 I11.0 I13.0 I13.2,紅,Propafenone／flecainide＋心衰竭：可能使心衰竭惡化並致心律不整,仿單警語（國內仿單引用 CAST：結構性心臟病）；美國仿單（propafenone 禁忌含心衰竭，flecainide 警語）；心衰竭指引（2026 歐洲版：射出分率低下避免 propafenone、flecainide）；藥師決定升為紅色（115/11/12）
-C-059,臨床,B01AC23,,診斷,I50 I11.0 I13.0 I13.2 N18.5 N18.6,黃,Cilostazol＋心衰竭或末期腎病：心衰竭禁用，重度腎功能不全不建議,仿單禁忌（美國仿單黑框：任何程度的心衰竭禁用；國內仿單待核對）；Beers 2023 表 3
+C-059,臨床,B01AC23,,診斷,I50 I11.0 I13.0 I13.2 N18.5 N18.6 I12.0 I13.11 Z99.2,黃,Cilostazol＋心衰竭或末期腎病：心衰竭禁用，重度腎功能不全不建議,仿單禁忌（美國仿單黑框：任何程度的心衰竭禁用；國內仿單待核對）；Beers 2023 表 3
 C-060,臨床,B01AA B01AE B01AF,,同處方,B01AC04 B01AC06,灰,口服抗凝血劑＋aspirin／clopidogrel：出血風險增加，請確認合併療程的期限,指引（ESC／ACC）
 C-061,臨床,B01AA B01AE B01AF,,同處方,B01AC22 B01AC24,黃,口服抗凝血劑＋ticagrelor／prasugrel：出血風險高，指引建議與抗凝血劑併用時 P2Y12 抑制劑用 clopidogrel；請詢問有無黑便、牙齦出血、血尿或頭暈無力（貧血）等出血徵兆,指引（ESC 2023 ACS）；美國仿單（病人用藥指南）
 C-062,臨床,C08DA C08DB,,同處方,C07,灰,Beta 阻斷劑＋diltiazem／verapamil：心搏過緩與房室傳導阻滯,仿單警語
