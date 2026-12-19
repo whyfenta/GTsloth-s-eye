@@ -54,15 +54,31 @@ assert.equal(HINT_TONE.不反對, '淡綠');
 assert.equal(HINT_TONE.謹慎, '黃');
 assert.equal(HINT_TONE.避免, '紅');
 
-// Several supplements on one card: 避 and 慎 keep a line each, 可 and 平 share a line per level with their reasons folded.
+// Several supplements on one card: 避 keeps a line each; 慎, 可 and 平 share a line per level with their reasons folded.
 const many = compactHints([
   { supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }, { supplement: '魚油', level: '謹慎', scenes: ['抗凝血劑'] },
   { supplement: '魚油2', level: '建議', scenes: ['高三酸甘油酯'] }, { supplement: '多醣體', level: '建議', scenes: ['高膽固醇'] },
   { supplement: '益生菌', level: '不反對', scenes: ['便秘'] },
 ]);
-assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油：抗凝血劑', '建議 魚油2、多醣體', '不反對 益生菌']);
-assert.deepEqual(many.reasons.map(line => line.text), ['魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
+assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油', '建議 魚油2、多醣體', '不反對 益生菌']);
+assert.deepEqual(many.reasons.map(line => line.text), ['魚油：抗凝血劑', '魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
 assert.deepEqual(compactHints([{ supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }]).reasons, []);
+
+// 性別 reads the QR's sex, 成分 the NHI ingredients, and a vaginal route is local like the eye or the skin.
+const sexRules = compileHints(table('測試品,S01,不反對,更年期,診斷+性別,N95.1;女,,', '測試品,M01,已開立,已有,成分,MAGNESIUM OXIDE,,', '測試品,M02,不反對,荷爾蒙,全身藥品,G03C,,'));
+const sexDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTMGOX01: { atc: 'A02AA02', ingredients: 'Magnesium Oxide 250 MG' }, TESTESTR01: { atc: 'G03CA04', ingredients: 'ESTRIOL 0.5 MG' },
+}));
+const sexLines = (sex: 'M' | 'F' | '', codes: string[], route = 'PO') =>
+  supplementHints([{ ...rx(['N95.1'], codes, 'AGE50-59', route), sex }], sexDrugs, sexRules).map(hint => `${hint.level} ${hint.scenes.join('、')}`);
+assert.deepEqual(sexLines('F', []), ['不反對 更年期']);
+assert.deepEqual(sexLines('M', []), []);
+assert.deepEqual(sexLines('', []), [], 'an unknown sex does not hold');
+assert.deepEqual(sexLines('F', ['TESTMGOX01']), [], 'magnesium oxide, found by its ingredient, is already given');
+assert.deepEqual(sexLines('M', ['TESTESTR01']), ['不反對 荷爾蒙']);
+assert.deepEqual(sexLines('M', ['TESTESTR01'], 'VAG'), [], 'a vaginal route is local');
+assert.throws(() => compileHints(table('測試品,S01,不反對,x,性別,F,,')), /性別寫成/);
+assert.throws(() => compileHints(table('測試品,S01,不反對,x,成分,magnesium oxide,,')), /成分寫成/);
 
 // A row written wrong stops the build and names the row and column.
 for (const [row, message] of [
@@ -100,7 +116,8 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTCLOP01']), ['謹慎 兩種
 assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝血劑、兩種以上抗血栓藥']);
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
-assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素']);
+assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
+  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
 assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', 'Q10 不反對']);

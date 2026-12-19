@@ -115,9 +115,9 @@ export function renderRxCheck(box: HTMLElement, parts: CheckedPart[], data: RxDa
 }
 
 /**
- * 保健提示 under 處方警示 on the 憑單 page, never printed: 避 (避免, the warnings' own red) and 慎 (謹慎, their yellow) one line a
- * supplement with the situations that gave it; 可 (建議, green) and 平 (不反對, pale green) one line each naming the supplements,
- * their situations folded under 可、平的原因 (compactHints). It returns nothing on purpose: the cards' colour is
+ * 保健提示 under 處方警示 on the 憑單 page, never printed: 避 (避免, the warnings' own red) one line a supplement with the
+ * situations that gave it; 慎 (謹慎, their yellow), 可 (建議, green) and 平 (不反對, pale green) one line each naming the
+ * supplements, their situations folded under 慎、可、平的原因 (compactHints). It returns nothing on purpose: the cards' colour is
  * 處方警示's alone. The box is hidden when no supplement has a hint; parts are read together as renderRxCheck reads them.
  */
 export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], data: RxData): void {
@@ -143,7 +143,8 @@ export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], da
   const children: HTMLElement[] = [make('p', 'rx-title', '保健提示（依處方的診斷與藥品；不印在憑單上）'), lines(shown)];
   if (reasons.length) {
     const details = make('details');
-    details.append(make('summary', '', '可、平的原因'), lines(reasons));
+    const levels = [...new Set(reasons.map(reason => HINT_BADGE[reason.level]))];
+    details.append(make('summary', '', `${levels.join('、')}的原因`), lines(reasons));
     children.push(details);
   }
   box.replaceChildren(...children);
