@@ -144,3 +144,20 @@ export function supplementHints(parts: RxFacts[], drugs: Map<string, DrugInfo>, 
   }
   return hints.sort((a, b) => RANK[a.level] - RANK[b.level]);
 }
+
+/** One line on the card: its level (for the badge) and its text. */
+export interface HintLine { level: HintLevel; text: string }
+/**
+ * How the lines fit on a card when several supplements have hints (115/12/19: up to 9 on one sample prescription). 避 and 慎
+ * keep a line each, with the situations, since they ask the pharmacist to stop and check. 可 and 平 share one line per level,
+ * names only; their situations wait in reasons, which the card folds away.
+ */
+export function compactHints(hints: SupplementHint[]): { shown: HintLine[]; reasons: HintLine[] } {
+  const line = (hint: SupplementHint): HintLine => ({ level: hint.level, text: `${hint.supplement}：${hint.scenes.join('、')}` });
+  const shown = hints.filter(hint => !GREEN.includes(hint.level)).map(line);
+  for (const level of GREEN) {
+    const names = hints.filter(hint => hint.level === level).map(hint => hint.supplement);
+    if (names.length) shown.push({ level, text: names.join('、') });
+  }
+  return { shown, reasons: hints.filter(hint => GREEN.includes(hint.level)).map(line) };
+}

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ruleTable, type DrugInfo, type RxFacts } from '../src/rx-check';
 import { readRxData } from '../src/rx-data';
-import { compileHints, supplementHints, HINT_BADGE, HINT_TONE } from '../src/supplement-hints';
+import { compactHints, compileHints, supplementHints, HINT_BADGE, HINT_TONE } from '../src/supplement-hints';
 
 // Synthetic prescriptions, drug codes and rule rows only; the ATC and ICD-10-CM codes are the public classifications.
 const header = '保健品,編號,等級,情境,條件類型,條件,提示,依據';
@@ -54,6 +54,16 @@ assert.equal(HINT_TONE.不反對, '淡綠');
 assert.equal(HINT_TONE.謹慎, '黃');
 assert.equal(HINT_TONE.避免, '紅');
 
+// Several supplements on one card: 避 and 慎 keep a line each, 可 and 平 share a line per level with their reasons folded.
+const many = compactHints([
+  { supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }, { supplement: '魚油', level: '謹慎', scenes: ['抗凝血劑'] },
+  { supplement: '魚油2', level: '建議', scenes: ['高三酸甘油酯'] }, { supplement: '多醣體', level: '建議', scenes: ['高膽固醇'] },
+  { supplement: '益生菌', level: '不反對', scenes: ['便秘'] },
+]);
+assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油：抗凝血劑', '建議 魚油2、多醣體', '不反對 益生菌']);
+assert.deepEqual(many.reasons.map(line => line.text), ['魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
+assert.deepEqual(compactHints([{ supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }]).reasons, []);
+
 // A row written wrong stops the build and names the row and column.
 for (const [row, message] of [
   ['益生菌,P01,建議,x,藥品,J1,,', /不是 ATC 前綴/], ['益生菌,P01,很好,x,藥品,J01,,', /等級/], ['益生菌,P01,建議,,藥品,J01,,', /情境/],
@@ -72,10 +82,11 @@ const empty = { tables: JSON.parse(readFileSync('public/assets/rx/rules.json', '
 assert.equal(readRxData(empty, { dataDate: '', ingredients: [], drugs: {} }, { version: '', codes: {}, deleted: {} }, published).supplements?.length, real.length);
 // The probiotic table as decided on 2026-12-19: an antibiotic by mouth is 建議, constipation 不反對, an immunosuppressant 避免.
 const realDrugs = new Map<string, DrugInfo>([['TESTAMOX01', drugs.get('TESTAMOX01')!], ['TESTTACR01', drugs.get('TESTTACR01')!], ['TESTSENN01', drugs.get('TESTSENN01')!]]);
-assert.deepEqual(supplementHints([rx([], ['TESTAMOX01'])], realDrugs, real).map(hint => hint.level), ['建議']);
-assert.deepEqual(supplementHints([rx(['K59.09'], [])], realDrugs, real).map(hint => hint.level), ['不反對']);
-assert.deepEqual(supplementHints([rx(['K59.09'], ['TESTTACR01'])], realDrugs, real).map(hint => hint.level), ['避免']);
-assert.deepEqual(supplementHints([rx(['E11.9', 'E78.5'], [])], realDrugs, real), [], 'metabolic diagnoses do not count (decided 2026-12-19)');
+const probiotic = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], realDrugs, real).filter(hint => hint.supplement === '益生菌').map(hint => hint.level);
+assert.deepEqual(probiotic([], ['TESTAMOX01']), ['建議']);
+assert.deepEqual(probiotic(['K59.09'], []), ['不反對']);
+assert.deepEqual(probiotic(['K59.09'], ['TESTTACR01']), ['避免']);
+assert.deepEqual(probiotic(['E11.9', 'E78.5'], []), [], 'metabolic diagnoses do not count (decided 2026-12-19)');
 // Fish oil as decided on 2026-12-19: a fibrate is 可, atrial fibrillation 慎 with its dose note, one antiplatelet nothing, two 慎.
 const fishDrugs = new Map<string, DrugInfo>(Object.entries({
   TESTFENO01: { atc: 'C10AB05', ingredients: 'FENOFIBRATE 160 MG' }, TESTASPI01: { atc: 'B01AC06', ingredients: 'ASPIRIN 100 MG' },
@@ -88,4 +99,9 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01']), ['不反對 冠心病、周�
 assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTCLOP01']), ['謹慎 兩種以上抗血栓藥']);
 assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝血劑、兩種以上抗血栓藥']);
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
+// The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
+assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素']);
+const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
+const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', 'Q10 不反對']);
 console.log('supplement hints passed');

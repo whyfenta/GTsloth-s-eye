@@ -1,6 +1,6 @@
 import { checkPrescriptions, DEPARTMENTS, dxLabel, dxParts, icdDisplay, SUPPLIES, type Layer, type Level, type RxFacts } from './rx-check';
 import type { RxData } from './rx-data';
-import { HINT_BADGE, HINT_TONE, supplementHints } from './supplement-hints';
+import { compactHints, HINT_BADGE, HINT_TONE, supplementHints, type HintLine } from './supplement-hints';
 
 interface Line { level: Level | Layer; drug: string; text: string; fold?: string }
 const RANK: Record<Level, number> = { 紅: 0, 黃: 1, 灰: 2 };
@@ -115,8 +115,9 @@ export function renderRxCheck(box: HTMLElement, parts: CheckedPart[], data: RxDa
 }
 
 /**
- * 保健提示 under 處方警示 on the 憑單 page, never printed: one line a supplement, its badge 可 (建議, green), 平 (不反對, pale
- * green), 慎 (謹慎, the warnings' own yellow) or 避 (避免, their red), then the situations that gave it. It returns nothing on purpose: the cards' colour is
+ * 保健提示 under 處方警示 on the 憑單 page, never printed: 避 (避免, the warnings' own red) and 慎 (謹慎, their yellow) one line a
+ * supplement with the situations that gave it; 可 (建議, green) and 平 (不反對, pale green) one line each naming the supplements,
+ * their situations folded under 可、平的原因 (compactHints). It returns nothing on purpose: the cards' colour is
  * 處方警示's alone. The box is hidden when no supplement has a hint; parts are read together as renderRxCheck reads them.
  */
 export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], data: RxData): void {
@@ -127,13 +128,23 @@ export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], da
   }
   const hints = supplementHints(parts.map(part => part.rx), data.drugs, data.supplements);
   box.hidden = !hints.length;
-  const ul = make('ul');
-  for (const hint of hints) {
-    const li = make('li');
-    const badge = make('span', 'rx-level', HINT_BADGE[hint.level]);
-    badge.dataset.level = HINT_TONE[hint.level];
-    li.append(badge, make('span', '', `${hint.supplement}：${hint.scenes.join('、')}`));
-    ul.append(li);
+  const lines = (items: HintLine[]) => {
+    const ul = make('ul');
+    for (const { level, text } of items) {
+      const li = make('li');
+      const badge = make('span', 'rx-level', HINT_BADGE[level]);
+      badge.dataset.level = HINT_TONE[level];
+      li.append(badge, make('span', '', text));
+      ul.append(li);
+    }
+    return ul;
+  };
+  const { shown, reasons } = compactHints(hints);
+  const children: HTMLElement[] = [make('p', 'rx-title', '保健提示（依處方的診斷與藥品；不印在憑單上）'), lines(shown)];
+  if (reasons.length) {
+    const details = make('details');
+    details.append(make('summary', '', '可、平的原因'), lines(reasons));
+    children.push(details);
   }
-  box.replaceChildren(make('p', 'rx-title', '保健提示（依處方的診斷與藥品；不印在憑單上）'), ul);
+  box.replaceChildren(...children);
 }
