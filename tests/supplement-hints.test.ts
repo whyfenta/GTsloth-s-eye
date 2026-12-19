@@ -54,14 +54,14 @@ assert.equal(HINT_TONE.不反對, '淡綠');
 assert.equal(HINT_TONE.謹慎, '黃');
 assert.equal(HINT_TONE.避免, '紅');
 
-// Several supplements on one card: 避 and 慎 keep a line each, 可 and 平 share a line per level with their reasons folded.
+// Several supplements on one card: 避 keeps a line each; 慎, 可 and 平 share a line per level with their reasons folded.
 const many = compactHints([
   { supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }, { supplement: '魚油', level: '謹慎', scenes: ['抗凝血劑'] },
   { supplement: '魚油2', level: '建議', scenes: ['高三酸甘油酯'] }, { supplement: '多醣體', level: '建議', scenes: ['高膽固醇'] },
   { supplement: '益生菌', level: '不反對', scenes: ['便秘'] },
 ]);
-assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油：抗凝血劑', '建議 魚油2、多醣體', '不反對 益生菌']);
-assert.deepEqual(many.reasons.map(line => line.text), ['魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
+assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油', '建議 魚油2、多醣體', '不反對 益生菌']);
+assert.deepEqual(many.reasons.map(line => line.text), ['魚油：抗凝血劑', '魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
 assert.deepEqual(compactHints([{ supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }]).reasons, []);
 
 // 性別 reads the QR's sex, 成分 the NHI ingredients, and a vaginal route is local like the eye or the skin.
