@@ -117,8 +117,16 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
-  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY']);
+  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
-assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', 'Q10 不反對']);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對']);
+// The two diets as decided on 2026-12-19: hypertension alone is DASH 可 and Mediterranean 平; warfarin is 慎 for both;
+// dialysis is DASH 避 and Mediterranean 慎 (potassium).
+const dietDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }]]);
+const diet = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], dietDrugs, real).filter(hint => /飲食/.test(hint.supplement))
+  .map(hint => `${hint.supplement} ${hint.level}`).sort();
+assert.deepEqual(diet(['I10'], []), ['地中海飲食(無酒) 不反對', '得舒飲食 建議']);
+assert.deepEqual(diet(['I25.10'], ['TESTWARF01']), ['地中海飲食(無酒) 謹慎', '得舒飲食 謹慎']);
+assert.deepEqual(diet(['I10', 'N18.6'], []), ['地中海飲食(無酒) 謹慎', '得舒飲食 避免']);
 console.log('supplement hints passed');
