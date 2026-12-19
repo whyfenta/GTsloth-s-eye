@@ -268,6 +268,19 @@ assert.equal(rxCheckOn('?other=1', true), true);
   assert.deepEqual(notes(qr('E11.9#N18.32', ['TESTMETF01'])), ['TESTMETF01 灰 U04 測試提示腎二（本次：N1832，eGFR 30–44）']);
   assert.deepEqual(notes(qr('E11.9#N18.2', ['TESTMETF01'])), ['TESTMETF01 ']);
   assert.deepEqual(kidneyStage(['N189', 'N1832', 'I10']), { code: 'N1832', low: 30, high: 45 }, 'the worst stage');
+  // CKD from another disease: hypertensive with stage 5 counts as N18.5; one without a stage, N17 and N19 as N18.9; a stage beside it decides.
+  assert.deepEqual(notes(qr('I12.0', ['TESTMETF01'])), ['TESTMETF01 黃 U03 測試提示腎（本次：I120，eGFR 0–14）｜灰 U04 測試提示腎二（本次：I120，eGFR 0–14）']);
+  assert.deepEqual(notes(qr('I13.2', ['TESTMETF01'])), ['TESTMETF01 黃 U03 測試提示腎（本次：I132，eGFR 0–14）｜灰 U04 測試提示腎二（本次：I132，eGFR 0–14）']);
+  for (const dx of ['E08.22', 'E11.22', 'I12.9', 'I13.10', 'O10.212', 'N17.9', 'N19'])
+    assert.deepEqual(notes(qr(dx, ['TESTMETF01'])), [`TESTMETF01 灰 U03 腎功能無法判斷：${dx.replace('.', '')}（eGFR 0–89）不能確定是否 <30，請確認 eGFR｜灰 U04 腎功能無法判斷：${dx.replace('.', '')}（eGFR 0–89）不能確定是否 <50，請確認 eGFR`], dx);
+  assert.deepEqual(notes(qr('E11.22#N18.4', ['TESTMETF01'])), ['TESTMETF01 黃 U03 測試提示腎（本次：N184，eGFR 15–29）｜灰 U04 測試提示腎二（本次：N184，eGFR 15–29）'], 'the stage beside it');
+  assert.deepEqual(notes(qr('E11.22#N18.2', ['TESTMETF01'])), ['TESTMETF01 '], 'a mild stage beside it');
+  assert.deepEqual(notes(qr('N18.9#N18.2', ['TESTMETF01'])), ['TESTMETF01 '], 'N18.9 beside a stage');
+  // Kidney failure beside a stage: the stage decides only when it holds.
+  assert.deepEqual(notes(qr('N17.9#N18.2', ['TESTMETF01'])).map(line => line.match(/[黃灰紅] U0\d/g)), [['灰 U03', '灰 U04']], 'N17 beside a mild stage');
+  assert.deepEqual(notes(qr('N17.9#N18.32', ['TESTMETF01'])), ['TESTMETF01 灰 U03 腎功能無法判斷：N179（eGFR 0–89）不能確定是否 <30，請確認 eGFR｜灰 U04 測試提示腎二（本次：N1832，eGFR 30–44）']);
+  assert.deepEqual(kidneyStage(['E1122', 'I120']), { code: 'I120', low: 0, high: 15 });
+  assert.deepEqual(kidneyStage(['N19', 'E1122']), { code: 'E1122', low: 0, high: 90 });
   // Without a stage, the rough estimate from age and sex never comes near the thresholds: no note at any age.
   assert.deepEqual(notes(qr('E11.9', ['TESTMETF01'], { 6: '0100101' })), ['TESTMETF01 '], 'over 90');
   assert.equal(roughEgfr('AGE90+', 'M'), 79);
