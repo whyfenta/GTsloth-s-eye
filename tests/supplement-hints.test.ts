@@ -76,4 +76,16 @@ assert.deepEqual(supplementHints([rx([], ['TESTAMOX01'])], realDrugs, real).map(
 assert.deepEqual(supplementHints([rx(['K59.09'], [])], realDrugs, real).map(hint => hint.level), ['不反對']);
 assert.deepEqual(supplementHints([rx(['K59.09'], ['TESTTACR01'])], realDrugs, real).map(hint => hint.level), ['避免']);
 assert.deepEqual(supplementHints([rx(['E11.9', 'E78.5'], [])], realDrugs, real), [], 'metabolic diagnoses do not count (decided 2026-12-19)');
+// Fish oil as decided on 2026-12-19: a fibrate is 可, atrial fibrillation 慎 with its dose note, one antiplatelet nothing, two 慎.
+const fishDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTFENO01: { atc: 'C10AB05', ingredients: 'FENOFIBRATE 160 MG' }, TESTASPI01: { atc: 'B01AC06', ingredients: 'ASPIRIN 100 MG' },
+  TESTCLOP01: { atc: 'B01AC04', ingredients: 'CLOPIDOGREL 75 MG' }, TESTAPIX01: { atc: 'B01AF02', ingredients: 'APIXABAN 5 MG' },
+}));
+const fish = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], fishDrugs, real).filter(hint => hint.supplement === '魚油').map(hint => `${hint.level} ${hint.scenes.join('、')}`);
+assert.deepEqual(fish([], ['TESTFENO01']), ['建議 高三酸甘油酯、混合型高血脂']);
+assert.deepEqual(fish(['E78.2', 'I48.91'], []), ['謹慎 心房顫動（每天 ≤1 g）']);
+assert.deepEqual(fish(['I25.10'], ['TESTASPI01']), ['不反對 冠心病、周邊動脈疾病'], 'one antiplatelet is no caution');
+assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTCLOP01']), ['謹慎 兩種以上抗血栓藥']);
+assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝血劑、兩種以上抗血栓藥']);
+assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 console.log('supplement hints passed');
