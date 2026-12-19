@@ -6,7 +6,7 @@ import { parseDrugsLayout, parsePrescriptionLayout, splitFields } from './prescr
 import { failureLine, SampleLog, type Recorded, type Sample } from './prescription-sample';
 import { MAX_BATCH, MAX_FAILED, mergedCheck, sampleRecords, type SampleInput, type SampleRecord } from './rx-sample';
 import type { RxData } from './rx-data';
-import { patientGroups, type Person } from './slip-model';
+import { findProducts, patientGroups, type Person, type Product } from './slip-model';
 
 /** The patient fields of a first QR as the 憑單 reads them (fields 4, 5, 6); undefined when the scan is not one. */
 export function personOf(scanned: string): Person | undefined {
@@ -95,15 +95,15 @@ export class BatchLog extends SampleLog {
    * own, marked SAME_PATIENT after the app version: the sheet gives every request its own 批次, so the weekly check can tell those
    * rows apart as one patient and look at them together. The other prescriptions and the failures go together, unmarked. A
    * prescription also carries what the patient's other prescriptions (sent or not) add to its check; catalog, once loaded, gives
-   * the 健保碼 without a 六碼 (對照檔查無).
+   * the 健保碼 without a 六碼 (對照檔查無), a 六碼 of another pack of the same 藥證 (with data) counting as found.
    */
-  requests(data: RxData | undefined, catalog: Map<string, unknown[]> | undefined, app: string, sent: string): BatchRequest[] {
+  requests(data: RxData | undefined, catalog: Map<string, Product[]> | undefined, app: string, sent: string): BatchRequest[] {
     const groups = this.groups();
     const unsent = new Set(this.unsent);
     const input = (entry: Sample): SampleInput => {
       const patient = this.patientLines(groups, this.entries.indexOf(entry));
       const codes = splitFields(entry.line).filter((_, i) => i >= 14 && (i - 14) % 5 === 0);
-      return { line: entry.line, qrs: entry.qrs, ...(catalog ? { unmapped: codes.filter(code => !catalog.get(code.trim().toUpperCase())?.length) } : {}),
+      return { line: entry.line, qrs: entry.qrs, ...(catalog ? { unmapped: codes.filter(code => !findProducts(catalog, code, data?.drugs).length) } : {}),
         ...(patient ? { patient } : {}) };
     };
     const requests: BatchRequest[] = [];

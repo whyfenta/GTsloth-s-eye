@@ -10,7 +10,7 @@ import { loadRxData, type RxData } from './rx-data';
 import { failureLine } from './prescription-sample';
 import { FailureLog, sampleOf, sampleRecords, sendSamples, withDrugs, type PendingSample, type SampleInput } from './rx-sample';
 import { SAMPLE_ENDPOINT, samplesOn } from './sample-config';
-import { buildSlip, contactKind, patientGroups, planSlip, prescriptionAhead, MISSING_ROWS, type ContactKind, type MissingItem, type Person, type Product, type SlipEntry, type SlipPlan, type Trip } from './slip-model';
+import { buildSlip, contactKind, findProducts, patientGroups, planSlip, prescriptionAhead, MISSING_ROWS, type ContactKind, type MissingItem, type Person, type Product, type SlipEntry, type SlipPlan, type Trip } from './slip-model';
 import { printSlip } from './slip-print';
 
 declare const __APP_VERSION__: string;
@@ -250,6 +250,12 @@ function update() {
   }
 }
 
+/** The map or the rule data (its 健保 drug list finds another pack of the same 藥證) loaded: every card's drugs looked up again. */
+function reidentify() {
+  for (const item of items) { item.drugs.forEach(identify); listDrugs(item); }
+  showChecks();
+  update();
+}
 /** A name filled in from the map follows the chosen 六碼; a typed name stays. */
 function choose(drug: Drug, product: Product | undefined) {
   if (!drug.name || drug.name === drug.product?.name) drug.name = product?.name ?? '';
@@ -257,7 +263,7 @@ function choose(drug: Drug, product: Product | undefined) {
 }
 /** Looks the 健保碼 up in the loaded map. A 健保碼 with several 六碼 keeps an earlier choice, or waits for one. */
 function identify(drug: Drug) {
-  drug.products = catalog?.get(drug.code.toUpperCase()) ?? [];
+  drug.products = catalog ? findProducts(catalog, drug.code, rxData?.drugs) : [];
   choose(drug, drug.products.length === 1 ? drug.products[0] : drug.products.find(product => product.sku === drug.product?.sku));
 }
 /** The 六碼 is set in bold so it stands apart from the name; a 健保碼 left unmatched stays plain. */
@@ -283,7 +289,7 @@ function drugRow(drug: Drug): HTMLElement {
     const select = make('select');
     select.setAttribute('aria-label', '缺的是哪一個六碼');
     select.add(new Option(`請選擇六碼（此健保碼對到 ${drug.products.length} 個）`, ''));
-    for (const product of drug.products) select.add(new Option(`${product.sku} ${product.full}${product.replaced ? `（改用，原 ${product.replaced.sku}）` : ''}`, product.sku));
+    for (const product of drug.products) select.add(new Option(`${product.sku} ${product.full}${product.replaced ? `（改用，原 ${product.replaced.sku}）` : ''}${product.pack ? `（同藥證另一包裝 ${product.pack}）` : ''}`, product.sku));
     select.value = drug.product?.sku ?? '';
     select.addEventListener('change', () => {
       choose(drug, drug.products.find(product => product.sku === select.value));
@@ -297,7 +303,7 @@ function drugRow(drug: Drug): HTMLElement {
     textInput(drug.note, '備註', value => { drug.note = value.trim(); }));
   box.addEventListener('change', () => { drug.missing = box.checked; detail.hidden = !box.checked; });
   const label = make('label', 'slip-check');
-  if (drug.products.length) label.title = `健保碼 ${drug.code}`;
+  if (drug.products.length) label.title = `健保碼 ${drug.code}${drug.products[0].pack ? `（對照檔無此碼，依同藥證對到 ${[...new Set(drug.products.map(product => product.pack))].join('、')}）` : ''}`;
   label.append(box, text);
   row.append(label, detail);
   return row;
@@ -396,7 +402,7 @@ function showChecks() {
 function loadChecks() {
   if (!(rxOn || samples) || rxData) return;
   rxError = '';
-  loadRxData().then(loaded => { rxData = loaded; showChecks(); })
+  loadRxData().then(loaded => { rxData = loaded; reidentify(); })
     .catch((error: Error) => { if (rxData) return; rxError = error.message; showChecks(); });
 }
 function lookup(item: Item) {
@@ -478,9 +484,7 @@ export function addPrescription(qr: SlipQR, scanned = '', camera = false, qrs = 
   if (!catalog) loadProducts().then(loaded => {
     if (catalog) return;
     catalog = loaded.index;
-    for (const other of items) { other.drugs.forEach(identify); listDrugs(other); }
-    showChecks();
-    update();
+    reidentify();
   }).catch((error: Error) => { status.textContent = error.message; });
   update();
   scannedAt = performance.now();
@@ -564,7 +568,7 @@ async function shareSamples(): Promise<string> {
   if (!fresh.length && !failed.length) return '';
   for (const item of fresh) item.sent = true;
   let data = rxData;
-  if (!data) try { data = rxData = await loadRxData(); } catch { /* Sent without the check summary. */ }
+  if (!data) try { data = rxData = await loadRxData(); reidentify(); } catch { /* Sent without the check summary. */ }
   try {
     await sendSamples(sampleRecords(fresh.map(sampleInput), failed, data, __APP_VERSION__, new Date().toISOString()), SAMPLE_ENDPOINT);
     return fresh.length ? `已送出 ${fresh.length} 張處方的去識別化樣本。` : '';

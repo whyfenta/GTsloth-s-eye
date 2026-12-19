@@ -3,6 +3,7 @@ import { BatchLog, maskedName, personOf, SAME_PATIENT } from '../src/batch-model
 import { deidentify } from '../src/prescription-sample';
 import { compileRules, ruleTable, type DrugInfo, type IcdEntry, type RuleTables } from '../src/rx-check';
 import type { RxData } from '../src/rx-data';
+import type { Product } from '../src/slip-model';
 import { MAX_BATCH, MAX_FAILED, SAMPLE_FORMAT } from '../src/rx-sample';
 
 // 批次蒐集: synthetic prescriptions, drug codes and rule tables only, as in rx-sample.test.ts.
@@ -58,7 +59,7 @@ assert.deepEqual(log.merged(2, data), ['同成分重複黃']);
 assert.deepEqual(log.merged(1, data), []);
 
 // The requests: the collector's lines with their check and merged rules, failures with them; nothing in them names the patient.
-const catalog = new Map<string, unknown[]>([['TESTMETF01', [{}]]]);
+const catalog = new Map<string, Product[]>([['TESTMETF01', [{ sku: '900001', name: '測試', full: '測試' }]]]);
 // One patient's prescriptions go in a request of their own, marked, so the sheet's 批次 tells them apart as one patient, as a
 // printed 憑單 sends one patient's cards together; the others and the failures go together, unmarked.
 let requests = log.requests(data, catalog, 'test 批次', 't');

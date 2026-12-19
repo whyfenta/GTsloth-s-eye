@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSlip, contactKind, patientGroups, planSlip, prescriptionAhead, productIndex, samePerson, type SlipEntry, type SlipForm } from '../src/slip-model';
+import { buildSlip, contactKind, findProducts, licence, patientGroups, planSlip, prescriptionAhead, productIndex, samePerson, type SlipEntry, type SlipForm } from '../src/slip-model';
 import { readMap, type MapEntry } from '../src/sku-map';
 import { csvRows, rosterNames } from '../scripts/roster';
 
@@ -103,6 +103,31 @@ assert.deepEqual(replaced.get('AC481911G0'), [{ sku: '900006', name: 'THYROID-S�
 assert.deepEqual(replaced.get('AC48191100')!.map(product => product.sku), ['900006']);
 assert.deepEqual(productIndex([{ ...mapped('900007', 'AC48191100', '100粒/盒THYROID-S活甲錠100UG'), replacedBy: '900006' }, mapped('900006', 'AC48191100', '1000粒/瓶THYROID-S活甲錠100UG')]).get('AC48191100'),
   [{ sku: '900006', name: 'THYROID-S活甲錠100UG', full: '1000粒/瓶THYROID-S活甲錠100UG' }], 'a replacement sharing the 健保碼 lists only the 六碼 dispensed');
+// A prescription may carry another pack code of the drug than the map's (the store's pack): with no row of its own, the
+// 健保碼 takes the products of the same 藥證 (1st and 3rd–8th characters) whose own code has the same ATC and strengths in the
+// drug list, marked with the map's own code; a row of its own wins, and nothing falls back before the drug list is loaded.
+assert.equal(licence('AC40399100'), licence('AC403991G0'));
+assert.equal(licence('A040399100'), licence('AC403991G0'));
+assert.notEqual(licence('AC40399100'), licence('AC40399200'));
+assert.equal(licence('NAN02A1000ZZ'), undefined);
+const packs = productIndex([mapped('900011', 'AC403991G0', '500粒/盒(10粒/排)FORFLOW福流持續釋放錠400MG'),
+  mapped('900013', 'AC32053100', '1000粒/瓶PENTAL庇泰祿糖衣錠100MG'), mapped('900012', 'AC320531G0', '1000粒/盒(10粒/排)PENTAL庇泰祿糖衣錠100MG'),
+  mapped('900014', 'KC00953238', 'ARANESP雅乃血注射劑120MCG'), mapped('900015', 'BB20162100', 'CARBIDOPA 25MG')]);
+const drug = (atc: string, ingredients: string) => ({ atc, ingredients });
+const drugs = new Map([['AC40399100', drug('C04AD03', 'PENTOXIFYLLINE 400 MG')], ['AC403991G0', drug('C04AD03', 'PENTOXIFYLLINE 400 MG')],
+  ['AC320531GA', drug('C04AD03', 'PENTOXIFYLLINE 100 MG')], ['AC32053100', drug('C04AD03', 'PENTOXIFYLLINE 100 MG')],
+  ['AC320531G0', drug('C04AD03', 'PENTOXIFYLLINE (AS BASE) 100 MG')],
+  ['KC00953238', drug('B03XA02', 'DARBEPOETIN ALFA 120 MCG/ML')], ['KC00953221', drug('B03XA02', 'DARBEPOETIN ALFA 80 MCG/ML')],
+  ['BB20162100', drug('N04BA02', 'CARBIDOPA 25 MG')], ['BB201621G0', drug('N04BA02', 'CARBIDOPA 25 MG+LEVODOPA 250 MG')]]);
+assert.deepEqual(findProducts(packs, 'ac40399100 ', drugs), [{ sku: '900011', name: 'FORFLOW福流持續釋放錠400MG', full: '500粒/盒(10粒/排)FORFLOW福流持續釋放錠400MG', pack: 'AC403991G0' }]);
+assert.deepEqual(findProducts(packs, 'AC40399100'), [], 'no fallback before the drug list is loaded');
+assert.deepEqual(findProducts(packs, 'AC320531GA', drugs).map(({ sku, pack }) => `${sku} ${pack}`), ['900012 AC320531G0', '900013 AC32053100']);
+assert.deepEqual(findProducts(packs, 'AC32053100', drugs).map(({ sku, pack }) => `${sku} ${pack ?? ''}`), ['900013 '], 'a code with its own row keeps only that row');
+assert.deepEqual(findProducts(packs, 'KC00953221', drugs), [], 'another strength of one 藥證 stays apart');
+assert.deepEqual(findProducts(packs, 'BB201621G0', drugs), [], 'a combination under the same 藥證 stays apart');
+assert.deepEqual(findProducts(packs, 'AC50142100', drugs), []);
+assert.deepEqual(findProducts(packs, 'NAN02A1000ZZ', drugs), []);
+assert.deepEqual(findProducts(index, 'AB41606100', drugs), index.get('AB41606100'));
 // The slip reads the map file as the scripts do: spreadsheet damage put back, a broken file rejected.
 const sheet = '六碼,健保藥品代號,對接品名,判定,判定日期,來源\n';
 assert.deepEqual(productIndex(readMap(sheet + '9001,ac47341100,"100粒/盒(10粒/排)MELSTATIN美脂利錠20MG",自動明確,2026/10/25,測試\n').values()).get('AC47341100'),
