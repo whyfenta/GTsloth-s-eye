@@ -140,17 +140,30 @@ export function ageWithin(band: string, { min, below }: { min?: number; below?: 
  */
 export const SUPPLIES: Record<string, string> = { NAN02A1000ZZ: '胰島素注射針頭' };
 
-/** eGFR ranges (mL/min/1.73 m²) of the CKD stages ICD-10-CM codes; N18.9 is CKD of no stated stage, Z99.2 dialysis. */
+/**
+ * eGFR ranges (mL/min/1.73 m²) of the ICD-10-CM codes that give a CKD stage: N18.1–N18.6, Z99.2 dialysis, and hypertensive CKD
+ * with stage 5 or end stage (I12.0, I13.11, I13.2), which count as N18.5.
+ */
 const KIDNEY: [string, number, number][] = [['N181', 90, 999], ['N182', 60, 90], ['N1830', 30, 60], ['N1831', 45, 60], ['N1832', 30, 45],
-  ['N183', 30, 60], ['N184', 15, 30], ['N185', 0, 15], ['N186', 0, 15], ['N189', 0, 90], ['Z992', 0, 15]];
-/** The worst CKD stage diagnosed, as the code and its eGFR range; undefined when there is none. */
+  ['N183', 30, 60], ['N184', 15, 30], ['N185', 0, 15], ['N186', 0, 15], ['Z992', 0, 15], ['I120', 0, 15], ['I1311', 0, 15], ['I132', 0, 15]];
+/** eGFR 0–89, the range of CKD of no stated stage (N18.9). */
+const UNSTAGED = { low: 0, high: 90 };
+/**
+ * CKD with no stage, taken as N18.9: N18.9 itself, and CKD from another disease whose code does not give the stage (hypertensive
+ * I12.9, I13.0, I13.10; diabetic E08–E13 .22; pre-existing hypertensive in pregnancy O10.2, O10.3). A stage diagnosed beside it decides.
+ */
+const NO_STAGE = ['N189', 'I129', 'I130', 'I1310', 'E0822', 'E0922', 'E1022', 'E1122', 'E1322', 'O102', 'O103'];
+/** Acute (N17) and unspecified (N19) kidney failure, also taken as N18.9; the kidneys may be worse than a stage beside it says, so the stage decides only when it holds. */
+const FAILURE = ['N17', 'N19'];
+/** The worst CKD stage diagnosed, as the code and its eGFR range; else CKD with no stage (eGFR 0–89); undefined when there is neither. */
 export function kidneyStage(dx: string[]): { code: string; low: number; high: number } | undefined {
   let worst: { code: string; low: number; high: number } | undefined;
   for (const code of dx) {
     const stage = KIDNEY.find(([prefix]) => code.startsWith(prefix));
     if (stage && (!worst || stage[2] < worst.high || (stage[2] === worst.high && stage[1] < worst.low))) worst = { code, low: stage[1], high: stage[2] };
   }
-  return worst;
+  const unstaged = dx.find(code => NO_STAGE.some(prefix => code.startsWith(prefix)));
+  return worst ?? (unstaged ? { code: unstaged, ...UNSTAGED } : undefined);
 }
 /**
  * A rough eGFR from the age band and sex alone: CKD-EPI 2021 with serum creatinine at the equation's reference (0.7 mg/dL for
@@ -164,9 +177,14 @@ export function roughEgfr(band: string, sex: Sex): number | undefined {
   const age = match[2] ? Number(match[2]) : Number(match[1]) + 5;
   return Math.round(142 * 0.9938 ** age * (sex === 'F' ? 1.012 : 1));
 }
-/** Kidney function below this eGFR: a stage's range decides, or cannot (undefined, with why); without a stage, the rough estimate can only raise a question. */
+/**
+ * Kidney function below this eGFR: a stage's range decides, or cannot (undefined, with why); acute or unspecified kidney failure
+ * cannot unless a stage already holds; without either, the rough estimate can only raise a question.
+ */
 export function kidneyBelow(dx: string[], band: string, sex: Sex, below: number): { hit: boolean | undefined; code?: string; range?: string; why?: string } {
-  const stage = kidneyStage(dx);
+  const staged = kidneyStage(dx);
+  const failure = dx.find(code => FAILURE.some(prefix => code.startsWith(prefix)));
+  const stage = staged && staged.high <= below ? staged : failure ? { code: failure, ...UNSTAGED } : staged;
   if (stage) {
     const range = stage.high >= 999 ? `≥${stage.low}` : `${stage.low}–${stage.high - 1}`;
     if (stage.high <= below) return { hit: true, code: stage.code, range };
