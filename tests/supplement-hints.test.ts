@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ruleTable, type DrugInfo, type RxFacts } from '../src/rx-check';
 import { readRxData } from '../src/rx-data';
-import { compileHints, supplementHints, HINT_TONE } from '../src/supplement-hints';
+import { compileHints, supplementHints, HINT_BADGE, HINT_TONE } from '../src/supplement-hints';
 
 // Synthetic prescriptions, drug codes and rule rows only; the ATC and ICD-10-CM codes are the public classifications.
 const header = '保健品,編號,等級,情境,條件類型,條件,提示,依據';
@@ -48,7 +48,9 @@ assert.deepEqual(lines(rx(['K590'], ['TESTTACR01'], 'AGE70-79')), ['益生菌 �
 assert.deepEqual(lines(rx(['K590'], [], 'AGE60-69')), ['益生菌 不反對 便秘']);
 // One patient's prescriptions read together: the diagnosis on one card, the drug on the other.
 assert.deepEqual(lines(rx(['C509'], []), rx([], ['TESTTACR01'])), ['益生菌 避免 化療或免疫抑制藥']);
+assert.deepEqual(Object.values(HINT_BADGE), ['可', '平', '慎', '避']);
 assert.equal(HINT_TONE.建議, '綠');
+assert.equal(HINT_TONE.不反對, '淡綠');
 assert.equal(HINT_TONE.謹慎, '黃');
 assert.equal(HINT_TONE.避免, '紅');
 

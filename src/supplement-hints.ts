@@ -6,15 +6,17 @@
  */
 import { ageWithin, atcHit, icdHits, isIcd, normCode, type DrugInfo, type RxFacts } from './rx-check';
 
-/** 建議 and 不反對 are green, 謹慎 is the yellow of a yellow warning, 避免 the red of a red one. */
+/** 建議 is green, 不反對 a pale (Morandi) green, 謹慎 the yellow of a yellow warning, 避免 the red of a red one. */
 export type HintLevel = '建議' | '不反對' | '謹慎' | '避免';
 /** 已開立: the supplement is already on the prescription (a probiotic as 整腸劑), so the green hints are not shown. */
 export type HintRowLevel = HintLevel | '已開立';
 export const HINT_LEVELS: HintRowLevel[] = ['建議', '不反對', '謹慎', '避免', '已開立'];
-/** The colour each level takes, as 處方警示 names its own: 綠 is new, 黃 and 紅 are the warnings' own. */
-export const HINT_TONE: Record<HintLevel, '綠' | '黃' | '紅'> = { 建議: '綠', 不反對: '綠', 謹慎: '黃', 避免: '紅' };
-/** What the badge says. */
-export const HINT_BADGE: Record<HintLevel, string> = { 建議: '建議使用', 不反對: '不反對', 謹慎: '謹慎', 避免: '避免' };
+/** The colour each level takes, as 處方警示 names its own: 綠 and 淡綠 are new, 黃 and 紅 are the warnings' own. */
+export const HINT_TONE: Record<HintLevel, '綠' | '淡綠' | '黃' | '紅'> = { 建議: '綠', 不反對: '淡綠', 謹慎: '黃', 避免: '紅' };
+/** The greens, which a red or yellow one hides. */
+export const GREEN: HintLevel[] = ['建議', '不反對'];
+/** What the badge says: one character each (pharmacist's choice, 115/12/19). */
+export const HINT_BADGE: Record<HintLevel, string> = { 建議: '可', 不反對: '平', 謹慎: '慎', 避免: '避' };
 /** Red over yellow over the greens: a supplement shows its highest level only. */
 const RANK: Record<HintLevel, number> = { 避免: 0, 謹慎: 1, 建議: 2, 不反對: 3 };
 
@@ -111,7 +113,7 @@ function holds(rule: HintRule, dx: string[], drugs: { atc: string; route: string
 
 /**
  * The supplement lines for one prescription, or one patient's prescriptions read together (every diagnosis with every drug).
- * Each supplement shows its highest level only: a red or yellow one hides its greens. A supplement already prescribed (已開立)
+ * Each supplement shows its highest level only: a red or yellow one hides its greens (可, 平). A supplement already prescribed (已開立)
  * loses its greens but keeps red and yellow. Lines come red first, then yellow, 建議, 不反對; within a level, in the table's order.
  */
 export function supplementHints(parts: RxFacts[], drugs: Map<string, DrugInfo>, rules: HintRule[]): SupplementHint[] {
@@ -136,7 +138,7 @@ export function supplementHints(parts: RxFacts[], drugs: Map<string, DrugInfo>, 
   for (const supplement of order) {
     const entry = found.get(supplement);
     if (!entry) continue;
-    const level = ([...entry.scenes.keys()] as HintLevel[]).filter(level => !(entry.given && HINT_TONE[level] === '綠'))
+    const level = ([...entry.scenes.keys()] as HintLevel[]).filter(level => !(entry.given && GREEN.includes(level)))
       .sort((a, b) => RANK[a] - RANK[b])[0];
     if (level) hints.push({ supplement, level, scenes: entry.scenes.get(level)! });
   }

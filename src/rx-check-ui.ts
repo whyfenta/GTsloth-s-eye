@@ -115,8 +115,8 @@ export function renderRxCheck(box: HTMLElement, parts: CheckedPart[], data: RxDa
 }
 
 /**
- * 保健提示 under 處方警示 on the 憑單 page, never printed: one line a supplement, its badge green (建議使用, 不反對), the warnings'
- * own yellow (謹慎) or red (避免), then the situations that gave it. It returns nothing on purpose: the cards' colour is
+ * 保健提示 under 處方警示 on the 憑單 page, never printed: one line a supplement, its badge 可 (建議, green), 平 (不反對, pale
+ * green), 慎 (謹慎, the warnings' own yellow) or 避 (避免, their red), then the situations that gave it. It returns nothing on purpose: the cards' colour is
  * 處方警示's alone. The box is hidden when no supplement has a hint; parts are read together as renderRxCheck reads them.
  */
 export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], data: RxData): void {
