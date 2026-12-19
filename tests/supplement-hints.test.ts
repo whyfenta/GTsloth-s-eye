@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { ruleTable, type DrugInfo, type RxFacts } from '../src/rx-check';
+import { readRxData } from '../src/rx-data';
+import { compileHints, supplementHints, HINT_BADGE, HINT_TONE } from '../src/supplement-hints';
+
+// Synthetic prescriptions, drug codes and rule rows only; the ATC and ICD-10-CM codes are the public classifications.
+const header = '保健品,編號,等級,情境,條件類型,條件,提示,依據';
+const table = (...rows: string[]) => ruleTable([header, ...rows].join('\n'));
+const rules = compileHints(table(
+  '益生菌,P01,建議,全身性抗生素,全身藥品,J01 !J01XX05,,',
+  '益生菌,P02,建議,H. pylori 除菌,藥品+藥品數,A02BC;>=2 J01CA04 J01FA09 P01AB01,,',
+  '益生菌,P03,不反對,便秘,診斷,K59.0,,',
+  '益生菌,P04,不反對,便秘,藥品,A06A,,',
+  '益生菌,P05,不反對,過敏性鼻炎,診斷,J30,,',
+  '益生菌,P06,已開立,處方已有整腸劑,藥品,A07FA,,',
+  '益生菌,P07,避免,化療或免疫抑制藥,藥品,L01 L04,,',
+  '益生菌,P08,謹慎,惡性腫瘤,診斷,C00-C96,看是否治療中,',
+  '測試品,Q01,不反對,年長者便秘,診斷+年齡,K59.0;>=65,,',
+));
+const drugs = new Map<string, DrugInfo>(Object.entries({
+  TESTAMOX01: { atc: 'J01CA04', ingredients: 'AMOXICILLIN 500 MG' }, TESTCLAR01: { atc: 'J01FA09', ingredients: 'CLARITHROMYCIN 500 MG' },
+  TESTMETH01: { atc: 'J01XX05', ingredients: 'METHENAMINE 1 G' }, TESTOMEP01: { atc: 'A02BC01', ingredients: 'OMEPRAZOLE 20 MG' },
+  TESTSENN01: { atc: 'A06AB06', ingredients: 'SENNOSIDES 12 MG' }, TESTPROB01: { atc: 'A07FA01', ingredients: 'LACTOBACILLUS' },
+  TESTTACR01: { atc: 'L04AD02', ingredients: 'TACROLIMUS 1 MG' }, TESTGENT01: { atc: 'J01GB03', ingredients: 'GENTAMICIN 0.3 %' },
+}));
+const rx = (dx: string[], codes: string[], age = 'AGE40-49', route = 'PO'): RxFacts =>
+  ({ dx, dept: '', age, sex: '', drugs: codes.map(code => ({ code, frequency: 'BID', route })) });
+const lines = (...parts: RxFacts[]) => supplementHints(parts, drugs, rules).map(hint => `${hint.supplement} ${hint.level} ${hint.scenes.join('、')}`);
+
+// Green: an antibiotic by mouth asks for it; the same drug on the eye, and methenamine, do not.
+assert.deepEqual(lines(rx([], ['TESTAMOX01'])), ['益生菌 建議 全身性抗生素']);
+assert.deepEqual(lines(rx([], ['TESTGENT01'], 'AGE40-49', 'OU')), []);
+assert.deepEqual(lines(rx([], ['TESTMETH01'])), []);
+// A PPI with two eradication drugs is H. pylori treatment; with one it is not. Its strongest green hides the weaker ones.
+assert.deepEqual(lines(rx(['K59.00'], ['TESTOMEP01', 'TESTAMOX01', 'TESTCLAR01'])), ['益生菌 建議 全身性抗生素、H. pylori 除菌']);
+assert.deepEqual(lines(rx(['K5900', 'J30.9'], ['TESTSENN01'])), ['益生菌 不反對 便秘、過敏性鼻炎'], 'two rows for one situation name it once');
+// Red or yellow hides the greens of that supplement; red beats yellow.
+assert.deepEqual(lines(rx(['K590', 'C50911'], [])), ['益生菌 謹慎 惡性腫瘤（看是否治療中）']);
+assert.deepEqual(lines(rx(['K590', 'C50911'], ['TESTTACR01'])), ['益生菌 避免 化療或免疫抑制藥']);
+// Red and yellow show without any green; an already prescribed probiotic hides only the greens.
+assert.deepEqual(lines(rx([], ['TESTTACR01'])), ['益生菌 避免 化療或免疫抑制藥']);
+assert.deepEqual(lines(rx(['K590'], ['TESTPROB01'])), []);
+assert.deepEqual(lines(rx(['C509'], ['TESTPROB01'])), ['益生菌 謹慎 惡性腫瘤（看是否治療中）']);
+// Each supplement has its own line, red and yellow first; an age band that cannot be judged does not count.
+assert.deepEqual(lines(rx(['K590'], ['TESTTACR01'], 'AGE70-79')), ['益生菌 避免 化療或免疫抑制藥', '測試品 不反對 年長者便秘']);
+assert.deepEqual(lines(rx(['K590'], [], 'AGE60-69')), ['益生菌 不反對 便秘']);
+// One patient's prescriptions read together: the diagnosis on one card, the drug on the other.
+assert.deepEqual(lines(rx(['C509'], []), rx([], ['TESTTACR01'])), ['益生菌 避免 化療或免疫抑制藥']);
+assert.deepEqual(Object.values(HINT_BADGE), ['可', '平', '慎', '避']);
+assert.equal(HINT_TONE.建議, '綠');
+assert.equal(HINT_TONE.不反對, '淡綠');
+assert.equal(HINT_TONE.謹慎, '黃');
+assert.equal(HINT_TONE.避免, '紅');
+
+// A row written wrong stops the build and names the row and column.
+for (const [row, message] of [
+  ['益生菌,P01,建議,x,藥品,J1,,', /不是 ATC 前綴/], ['益生菌,P01,很好,x,藥品,J01,,', /等級/], ['益生菌,P01,建議,,藥品,J01,,', /情境/],
+  ['益生菌,P01,建議,x,診斷,K5,,', /不是 ICD-10-CM/], ['益生菌,P01,建議,x,藥品+診斷,J01,,', /分成 2 段/], ['益生菌,P01,建議,x,藥品數,>=1 J01,,', /至少幾種/],
+  ['益生菌,P01,建議,x,藥品,!J01,,', /不加 !/], ['益生菌,P01,建議,x,年齡,65,,', /年齡條件/], ['益生菌,P01,建議,x,科別,02,,', /條件類型/],
+] as const) assert.throws(() => compileHints(table(row)), message, row);
+assert.throws(() => compileHints(table('益生菌,P01,建議,x,藥品,J01,,', '益生菌,P01,建議,y,藥品,J01,,')), /第 3 列「編號」：P01 重複/);
+
+// The published table matches docs/reference: rerun `npm run rx-assets` after editing it.
+const path = 'docs/reference/supplement-hints.csv';
+const published = JSON.parse(readFileSync('public/assets/rx/supplements.json', 'utf8'));
+assert.deepEqual(published.rows, ruleTable(readFileSync(path, 'utf8')), `${path} 改過了，請執行 npm run rx-assets`);
+assert.equal(published.sourceSha256, createHash('sha256').update(readFileSync(path)).digest('hex'), `${path} 改過了，請執行 npm run rx-assets`);
+const real = compileHints(published.rows);
+const empty = { tables: JSON.parse(readFileSync('public/assets/rx/rules.json', 'utf8')).tables };
+assert.equal(readRxData(empty, { dataDate: '', ingredients: [], drugs: {} }, { version: '', codes: {}, deleted: {} }, published).supplements?.length, real.length);
+// The probiotic table as decided on 2026-12-19: an antibiotic by mouth is 建議, constipation 不反對, an immunosuppressant 避免.
+const realDrugs = new Map<string, DrugInfo>([['TESTAMOX01', drugs.get('TESTAMOX01')!], ['TESTTACR01', drugs.get('TESTTACR01')!], ['TESTSENN01', drugs.get('TESTSENN01')!]]);
+assert.deepEqual(supplementHints([rx([], ['TESTAMOX01'])], realDrugs, real).map(hint => hint.level), ['建議']);
+assert.deepEqual(supplementHints([rx(['K59.09'], [])], realDrugs, real).map(hint => hint.level), ['不反對']);
+assert.deepEqual(supplementHints([rx(['K59.09'], ['TESTTACR01'])], realDrugs, real).map(hint => hint.level), ['避免']);
+assert.deepEqual(supplementHints([rx(['E11.9', 'E78.5'], [])], realDrugs, real), [], 'metabolic diagnoses do not count (decided 2026-12-19)');
+console.log('supplement hints passed');

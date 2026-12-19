@@ -4,11 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileRules, icdDisplay, normCode, ruleTable, RULE_FILES, type RuleTables } from '../src/rx-check';
 import { idProblems, type Ledger } from './rx-review-ledger';
+import { compileHints } from '../src/supplement-hints';
 
 // Builds the 處方警示 assets from docs/reference and records them in manifest.json (rerun after scripts/assets.mjs).
 // Usage: npm run rx-assets
 // rx/rules.json: the tables in docs/reference/rx-rules/, checked row by row; rerun after editing them (npm test fails until then).
 // rx/drugs.json: 健保碼 → ATC代碼 and 成分 from docs/reference/nhi-drug-codes.csv.
+// rx/supplements.json: the 保健提示 table docs/reference/supplement-hints.csv, checked row by row (see supplement-hints.md).
 // rx/icd10cm.json: every ICD-10-CM code → Chinese name from docs/reference/icd10cm-zh.csv. One file, fetched whole, so no
 // request depends on a patient's diagnoses (a file per chapter would tell the server which chapter was scanned).
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +38,14 @@ await writeFile(path.join(assets, 'rx', 'rules.json'), JSON.stringify({
   sourceSha256: Object.fromEntries(RULE_FILES.map(file => [`${file}.csv`, sha256(ruleBytes[file])])), tables,
 }) + '\n');
 console.log(`rx/rules.json: 適應症 ${rules.indications.length} 列、同處方 ${rules.coDrugs.length} 列、注意事項 ${rules.cautions.length} 列、科別 ${rules.specialty.size} 科`);
+
+const hintBytes = await readFile(path.join(reference, 'supplement-hints.csv'));
+const hintRows = ruleTable(hintBytes.toString('utf8'));
+const hints = compileHints(hintRows);
+await writeFile(path.join(assets, 'rx', 'supplements.json'), JSON.stringify({
+  source: 'docs/reference/supplement-hints.csv', status: '藥師整理的保健提示規則；「依據」欄是整理時讀到的證據摘要', sourceSha256: sha256(hintBytes), rows: hintRows,
+}) + '\n');
+console.log(`rx/supplements.json: ${new Set(hints.map(hint => hint.supplement)).size} 種保健品、${hints.length} 列`);
 
 const drugBytes = await readFile(path.join(reference, 'nhi-drug-codes.csv'));
 const drugDate = await documented('nhi-drug-codes.md', /資料基準日：[^（\n]*（(\d{4}-\d{2}-\d{2})）/);
@@ -81,6 +91,7 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { assets: {
 const license = '健保署政府網站資料開放宣告（使用時註明出處）';
 const entries: { path: string; [key: string]: string }[] = [
   { path: 'rx/rules.json', source: 'docs/reference/rx-rules/*.csv（本專案的規則表草稿，待藥師審核）', conversion: 'scripts/rx-assets.ts：逐列檢查後原樣轉成 JSON' },
+  { path: 'rx/supplements.json', source: 'docs/reference/supplement-hints.csv（本專案的保健提示規則表）', sourceSha256: sha256(hintBytes), conversion: 'scripts/rx-assets.ts：逐列檢查後原樣轉成 JSON' },
   { path: 'rx/drugs.json', source: '衛生福利部中央健康保險署「健保用藥品項」，經 docs/reference/nhi-drug-codes.csv 精簡', sourceSha256: sha256(drugBytes), dataDate: drugDate,
     conversion: 'scripts/rx-assets.ts：健保碼 → ATC代碼與成分', license, licenseSource: DECLARATION },
   { path: 'rx/icd10cm.json', source: `衛生福利部中央健康保險署「${icdVersion}」，經 docs/reference/icd10cm-zh.csv 轉換`, sourceSha256: sha256(icdBytes),

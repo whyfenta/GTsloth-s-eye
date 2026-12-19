@@ -5,7 +5,7 @@ import { bandOfAge, type DrugsQR, type SlipQR } from './prescription-qr';
 import { loadProducts } from './products';
 import type { RxFacts } from './rx-check';
 import { rxCheckOn } from './rx-check-config';
-import { renderPatient, renderRxCheck } from './rx-check-ui';
+import { renderPatient, renderRxCheck, renderSupplementHints } from './rx-check-ui';
 import { loadRxData, type RxData } from './rx-data';
 import { failureLine } from './prescription-sample';
 import { FailureLog, sampleOf, sampleRecords, sendSamples, withDrugs, type PendingSample, type SampleInput } from './rx-sample';
@@ -19,10 +19,11 @@ declare const __APP_VERSION__: string;
 interface Drug { code: string; total: string; missing: boolean; name: string; quantity: string; note: string; products: Product[]; product?: Product }
 // more: the follow-up QRs of drugs only, so a rescan of one is not added twice. qrs: how many QR codes the card was read from. sample: the de-identified line sent when the
 // slip is printed (only with samples on), and sent once that request has gone out. patient: the 科別, age band and diagnoses under the name.
+// hints: 保健提示, under 處方警示 (check), shown on the patient's last card only and only when a supplement has one.
 // person: the ID number, name and birth date as scanned, which tell the prescriptions of one patient (the name field can be edited).
 // qrAge: the age band the QR gives (rx.age until an age is typed); typedAge: the age typed on the card when the QR gives none.
 interface Item extends SlipEntry { key: string; institution: string; person: Person; drugs: Drug[]; firstDrugs: number; more: string[]; qrs: number; rx: RxFacts; qrAge: string; typedAge?: number; element: HTMLLIElement; heading: HTMLElement; state: HTMLElement; hospitalNote: HTMLElement;
-  patient: HTMLDListElement; drugList: HTMLFieldSetElement; check: HTMLElement; counts: HTMLInputElement[]; visits: HTMLInputElement[]; sample?: PendingSample; sent: boolean }
+  patient: HTMLDListElement; drugList: HTMLFieldSetElement; check: HTMLElement; hints: HTMLElement; counts: HTMLInputElement[]; visits: HTMLInputElement[]; sample?: PendingSample; sent: boolean }
 type Row = 'second' | 'third';
 interface TripRow { row: Row; element: HTMLElement; start: HTMLInputElement; end: HTMLInputElement; count: HTMLElement; reset: HTMLButtonElement; hint: HTMLElement }
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -355,7 +356,7 @@ function fillItem(item: Item) {
   }
   fields.append(labelled('姓名', name), labelled('醫院名稱', hospital), count.field, visit.field);
   listDrugs(item);
-  li.append(head, fields, item.patient, item.hospitalNote, item.state, item.drugList, item.check);
+  li.append(head, fields, item.patient, item.hospitalNote, item.state, item.drugList, item.check, item.hints);
 }
 /** The cards' drug names for the check: the product lookup's once it has loaded ('' until then, and the NHI ingredients stand in). */
 const drugNames = (item: Item) => item.drugs.map(drug => drug.product?.name ?? [...new Set(drug.products.map(product => product.name))].join('／'));
@@ -380,6 +381,7 @@ function showChecks() {
   if (!rxData) {
     for (const item of items) {
       item.check.replaceChildren(rxError ? make('p', 'error', rxError) : make('p', 'hint', '處方警示資料載入中…'));
+      item.hints.hidden = true;
       delete item.element.dataset.rxLevel;
     }
     return;
@@ -387,13 +389,17 @@ function showChecks() {
   const data = rxData;
   for (const group of patientGroups(items.map(item => item.person))) {
     const cards = group.map(index => `第 ${index + 1} 張`), last = items[group.at(-1)!];
-    const level = renderRxCheck(last.check, group.map(index => ({ rx: items[index].rx, names: drugNames(items[index]), label: `第 ${index + 1} 張` })), data);
+    const parts = group.map(index => ({ rx: items[index].rx, names: drugNames(items[index]), label: `第 ${index + 1} 張` }));
+    const level = renderRxCheck(last.check, parts, data);
+    // 保健提示 sit under the check and leave the cards' colour to it.
+    renderSupplementHints(last.hints, parts, data);
     // Every card of the patient takes the colour of the highest red or yellow warning, a pale one the eye catches while typing.
     for (const index of group) {
       if (level) items[index].element.dataset.rxLevel = level;
       else delete items[index].element.dataset.rxLevel;
     }
     for (const index of group.slice(0, -1)) {
+      items[index].hints.hidden = true;
       items[index].check.replaceChildren(make('p', 'rx-title', `處方警示：${cards.join('、')}是同一病人，診斷與藥品合併比對，結果在${cards.at(-1)}下方。`));
     }
   }
@@ -470,9 +476,9 @@ export function addPrescription(qr: SlipQR, scanned = '', camera = false, qrs = 
   const item: Item = { key, institution: qr.institution, person: { idNumber: qr.idNumber, name: qr.name, birth: qr.birth }, date: qr.date, days: qr.days, count: 3, name: qr.name, idNumber: qr.idNumber, birth: qr.birth, hospital: '',
     drugs: qr.drugs.map(drug => ({ ...drug, missing: false, name: '', quantity: '', note: '', products: [] })), firstDrugs: qr.drugs.length, more: [], qrs, rx: qr.rx, qrAge: qr.rx.age,
     element: make('li', 'slip-item'), heading: make('strong'), state: make('p', 'slip-item-state'), hospitalNote: make('p', 'hint slip-hospital-note'),
-    patient: make('dl', 'slip-patient'), drugList: make('fieldset', 'slip-drugs'), check: make('section', 'slip-rx-check'), counts: [], visits: [], sent: false,
+    patient: make('dl', 'slip-patient'), drugList: make('fieldset', 'slip-drugs'), check: make('section', 'slip-rx-check'), hints: make('section', 'slip-rx-check slip-supplement'), counts: [], visits: [], sent: false,
     ...(samples && scanned ? { sample: sampleOf(scanned, qrs) } : {}) };
-  item.check.hidden = item.patient.hidden = !rxOn;
+  item.check.hidden = item.patient.hidden = item.hints.hidden = !rxOn;
   item.drugs.forEach(identify);
   fillItem(item);
   items.push(item);

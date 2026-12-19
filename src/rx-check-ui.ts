@@ -1,5 +1,6 @@
 import { checkPrescriptions, DEPARTMENTS, dxLabel, dxParts, icdDisplay, SUPPLIES, type Layer, type Level, type RxFacts } from './rx-check';
 import type { RxData } from './rx-data';
+import { HINT_BADGE, HINT_TONE, supplementHints } from './supplement-hints';
 
 interface Line { level: Level | Layer; drug: string; text: string; fold?: string }
 const RANK: Record<Level, number> = { 紅: 0, 黃: 1, 灰: 2 };
@@ -111,4 +112,28 @@ export function renderRxCheck(box: HTMLElement, parts: CheckedPart[], data: RxDa
     : `處方警示（部分規則仍待藥師審核；${aside}）`;
   box.replaceChildren(make('p', 'rx-title', title), shown.length ? list(shown) : make('p', 'rx-none', '沒有紅色或黃色警示。'), details);
   return shown.some(line => line.level === '紅') ? '紅' : shown.length ? '黃' : '';
+}
+
+/**
+ * 保健提示 under 處方警示 on the 憑單 page, never printed: one line a supplement, its badge 可 (建議, green), 平 (不反對, pale
+ * green), 慎 (謹慎, the warnings' own yellow) or 避 (避免, their red), then the situations that gave it. It returns nothing on purpose: the cards' colour is
+ * 處方警示's alone. The box is hidden when no supplement has a hint; parts are read together as renderRxCheck reads them.
+ */
+export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], data: RxData): void {
+  if (!data.supplements) {
+    box.hidden = false;
+    box.replaceChildren(make('p', 'rx-title', '保健提示'), make('p', 'hint', '保健提示資料載入失敗，處方警示不受影響。'));
+    return;
+  }
+  const hints = supplementHints(parts.map(part => part.rx), data.drugs, data.supplements);
+  box.hidden = !hints.length;
+  const ul = make('ul');
+  for (const hint of hints) {
+    const li = make('li');
+    const badge = make('span', 'rx-level', HINT_BADGE[hint.level]);
+    badge.dataset.level = HINT_TONE[hint.level];
+    li.append(badge, make('span', '', `${hint.supplement}：${hint.scenes.join('、')}`));
+    ul.append(li);
+  }
+  box.replaceChildren(make('p', 'rx-title', '保健提示（依處方的診斷與藥品；不印在憑單上）'), ul);
 }

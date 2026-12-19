@@ -103,7 +103,7 @@ const ICD = /^[A-Z]\d[0-9A-Z](?:\.?[0-9A-Z]{1,4})?$/;
 
 export const normCode = (code: string) => code.replaceAll('.', '').trim().toUpperCase();
 /** A rule's diagnosis: a prefix, or a range whose ends have the same length, low end first. */
-function isIcd(token: string): boolean {
+export function isIcd(token: string): boolean {
   const ends = token.split('-');
   if (ends.length > 2 || !ends.every(end => ICD.test(end))) return false;
   const [low, high = low] = ends.map(normCode);
