@@ -22,7 +22,7 @@ const RANK: Record<HintLevel, number> = { 避免: 0, 謹慎: 1, 建議: 2, 不�
 
 export const HINT_COLUMNS = ['保健品', '編號', '等級', '情境', '條件類型', '條件', '提示', '依據'] as const;
 /** Routes of a drug that does not act on the whole body (eye, ear, nose, skin, lozenge); 全身藥品 leaves them out. */
-export const LOCAL_ROUTES = ['TOP', 'TOPI', 'EXT', 'EYE', 'OU', 'OD', 'OS', 'EAR', 'AU', 'AD', 'AS', 'NA', 'LZ'];
+export const LOCAL_ROUTES = ['TOP', 'TOPI', 'EXT', 'EYE', 'OU', 'OD', 'OS', 'EAR', 'AU', 'AD', 'AS', 'NA', 'LZ', 'VAG', 'PV'];
 export type HintCondition = { key: string } & (
   /** A drug on the prescription with one of these ATC prefixes and none of the excluded ones; systemic: not a local route. */
   | { kind: '藥品'; atc: string[]; not: string[]; systemic: boolean }
@@ -30,7 +30,11 @@ export type HintCondition = { key: string } & (
   | { kind: '藥品數'; min: number; atc: string[] }
   | { kind: '診斷'; icd: string[] }
   /** The age band at least min and under below; a band that cannot be judged does not hold. */
-  | { kind: '年齡'; min?: number; below?: number });
+  | { kind: '年齡'; min?: number; below?: number }
+  /** The sex the QR gives (身分證字號); an unknown sex does not hold. */
+  | { kind: '性別'; sex: 'M' | 'F' }
+  /** A drug whose NHI 成分 contains this text (upper case), for a supplement that ATC alone cannot name (magnesium oxide). */
+  | { kind: '成分'; keyword: string });
 export interface HintRule { supplement: string; id: string; level: HintRowLevel; scene: string; conditions: HintCondition[]; note: string; basis: string }
 /** One supplement's line: its highest level, and the situations (with their notes) that gave it, in the table's order. */
 export interface SupplementHint { supplement: string; level: HintLevel; scenes: string[] }
@@ -92,14 +96,22 @@ export function compileHints(rows: Record<string, string>[]): HintRule[] {
         if (match) return match[1] === '>=' ? { key, kind: '年齡', min: Number(match[2]) } : { key, kind: '年齡', below: Number(match[2]) };
         return fail('條件', '年齡條件寫成 >=65、<20 或 0-19（0 到 19 歲，前小後大）這樣。');
       }
-      return fail('條件類型', '要是藥品、全身藥品、藥品數、診斷、年齡之一，多個用 + 連接。');
+      if (kind === '性別') {
+        if (part === '女' || part === '男') return { key, kind: '性別', sex: part === '女' ? 'F' : 'M' };
+        return fail('條件', '性別寫成 女 或 男。');
+      }
+      if (kind === '成分') {
+        if (!/^[A-Z0-9][A-Z0-9 .()/-]*$/.test(part) || part !== part.trim()) fail('條件', '成分寫成 MAGNESIUM OXIDE 這樣：大寫英文、數字、空格與 . ( ) / -。');
+        return { key, kind: '成分', keyword: part };
+      }
+      return fail('條件類型', '要是藥品、全身藥品、藥品數、成分、診斷、年齡、性別之一，多個用 + 連接。');
     });
     return { supplement, id, level, scene, conditions, note: cell('提示'), basis: cell('依據') };
   });
 }
 
 /** Does one rule hold for these diagnoses, drugs (with their ATC) and age band? */
-function holds(rule: HintRule, dx: string[], drugs: { atc: string; route: string }[], age: string): boolean {
+function holds(rule: HintRule, dx: string[], drugs: { atc: string; route: string; ingredients: string }[], age: string, sex: string): boolean {
   return rule.conditions.every(condition => {
     switch (condition.kind) {
       case '藥品': return drugs.some(({ atc, route }) => atcHit(atc, condition.atc) && !atcHit(atc, condition.not)
@@ -107,6 +119,8 @@ function holds(rule: HintRule, dx: string[], drugs: { atc: string; route: string
       case '藥品數': return new Set(drugs.map(drug => drug.atc).filter(atc => atcHit(atc, condition.atc))).size >= condition.min;
       case '診斷': return icdHits(dx, condition.icd).length > 0;
       case '年齡': return ageWithin(age, condition) === true;
+      case '性別': return sex === condition.sex;
+      case '成分': return drugs.some(drug => drug.ingredients.toUpperCase().includes(condition.keyword));
     }
   });
 }
@@ -118,14 +132,17 @@ function holds(rule: HintRule, dx: string[], drugs: { atc: string; route: string
  */
 export function supplementHints(parts: RxFacts[], drugs: Map<string, DrugInfo>, rules: HintRule[]): SupplementHint[] {
   const dx = parts.flatMap(part => part.dx).map(normCode);
-  const listed = parts.flatMap(part => part.drugs).map(drug => ({ atc: drugs.get(drug.code.trim().toUpperCase())?.atc ?? '', route: drug.route.trim().toUpperCase() }))
-    .filter(drug => drug.atc);
+  const listed = parts.flatMap(part => part.drugs).map(drug => {
+    const info = drugs.get(drug.code.trim().toUpperCase());
+    return { atc: info?.atc ?? '', ingredients: info?.ingredients ?? '', route: drug.route.trim().toUpperCase() };
+  }).filter(drug => drug.atc || drug.ingredients);
   const age = parts.find(part => /^AGE\d/.test(part.age))?.age ?? parts[0]?.age ?? '';
+  const sex = parts.find(part => part.sex)?.sex ?? '';
   const order: string[] = [];
   const found = new Map<string, { given: boolean; scenes: Map<HintLevel, string[]> }>();
   for (const rule of rules) {
     if (!order.includes(rule.supplement)) order.push(rule.supplement);
-    if (!holds(rule, dx, listed, age)) continue;
+    if (!holds(rule, dx, listed, age, sex)) continue;
     const entry = found.get(rule.supplement) ?? { given: false, scenes: new Map() };
     found.set(rule.supplement, entry);
     if (rule.level === '已開立') { entry.given = true; continue; }
