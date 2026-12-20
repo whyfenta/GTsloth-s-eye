@@ -117,16 +117,26 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
-  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食']);
+  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
-assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對']);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對']);
 // The two diets as decided on 2026-12-19: hypertension alone is DASH 可 and Mediterranean 平; warfarin is 慎 for both;
 // dialysis is DASH 避 and Mediterranean 慎 (potassium).
 const dietDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }]]);
 const diet = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], dietDrugs, real).filter(hint => /飲食/.test(hint.supplement))
   .map(hint => `${hint.supplement} ${hint.level}`).sort();
-assert.deepEqual(diet(['I10'], []), ['地中海飲食(無酒) 不反對', '得舒飲食 建議']);
-assert.deepEqual(diet(['I25.10'], ['TESTWARF01']), ['地中海飲食(無酒) 謹慎', '得舒飲食 謹慎']);
-assert.deepEqual(diet(['I10', 'N18.6'], []), ['地中海飲食(無酒) 謹慎', '得舒飲食 避免']);
+assert.deepEqual(diet(['I10'], []), ['地中海飲食(無酒) 不反對', '得舒飲食 建議', '植物性飲食 不反對']);
+assert.deepEqual(diet(['I25.10'], ['TESTWARF01']), ['地中海飲食(無酒) 謹慎', '得舒飲食 謹慎', '植物性飲食 謹慎']);
+assert.deepEqual(diet(['I10', 'N18.6'], []), ['低醣飲食 避免', '地中海飲食(無酒) 謹慎', '得舒飲食 避免', '植物性飲食 謹慎', '高蛋白飲食 建議']);
+// The four diets decided on 2026-12-20: irritable bowel is low FODMAP 可; type 2 diabetes is low-carb 可 but an SGLT2 inhibitor
+// makes it 避; 65 and over is high-protein 可 by age alone; an eating disorder is 避 for low FODMAP, low-carb and plant-based.
+assert.deepEqual(diet(['K58.9'], []), ['低 FODMAP 飲食 建議']);
+const sglt2 = new Map<string, DrugInfo>([['TESTEMPA01', { atc: 'A10BK03', ingredients: 'EMPAGLIFLOZIN 10 MG' }]]);
+const diet2 = (dx: string[], codes: string[], age?: string) => supplementHints([rx(dx, codes, age)], sglt2, real)
+  .filter(hint => /飲食/.test(hint.supplement)).map(hint => `${hint.supplement} ${hint.level}`).sort();
+assert.deepEqual(diet2(['E11.9'], []).filter(line => line.startsWith('低醣')), ['低醣飲食 建議']);
+assert.deepEqual(diet2(['E11.9'], ['TESTEMPA01']).filter(line => line.startsWith('低醣')), ['低醣飲食 避免']);
+assert.deepEqual(diet2([], [], 'AGE70-79'), ['高蛋白飲食 建議']);
+assert.deepEqual(diet2(['F50.00'], []), ['低 FODMAP 飲食 避免', '低醣飲食 避免', '植物性飲食 避免']);
 console.log('supplement hints passed');
