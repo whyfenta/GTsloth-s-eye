@@ -118,7 +118,7 @@ assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperli
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
   '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
-  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉']);
+  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
 assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對']);
@@ -165,4 +165,21 @@ assert.deepEqual(pick4('薑黃素', ['M17.0'], []), ['薑黃素 不反對']);
 assert.deepEqual(pick4('薑黃素', ['M17.0', 'K76.0'], []), ['薑黃素 避免']);
 assert.deepEqual(pick4('銀杏葉', ['G30.9'], []), ['銀杏葉 不反對']);
 assert.deepEqual(pick4('銀杏葉', ['G30.9'], ['TESTGINK01']), []);
+// 保濕乳液 decided on 2026-12-20: atopic dermatitis and dialysis are 可; two diabetes drugs (or one combination tablet) are 平
+// while metformin alone is not; a prescribed urea cream hides the greens; home oxygen is 慎 (emollient residue on fabric burns).
+const moistDrugs = new Map<string, DrugInfo>([['TESTMETF01', { atc: 'A10BA02', ingredients: 'METFORMIN HCL 500 MG' }],
+  ['TESTLINA01', { atc: 'A10BH05', ingredients: 'LINAGLIPTIN 5 MG' }], ['TESTJANU01', { atc: 'A10BD07', ingredients: 'SITAGLIPTIN 50 MG+METFORMIN HCL 500 MG' }],
+  ['TESTUREA01', { atc: 'D02AE01', ingredients: 'UREA 100 MG/GM' }]]);
+const pickM = (dx: string[], codes: string[], age = 'AGE40-49') => supplementHints([rx(dx, codes, age)], moistDrugs, real)
+  .filter(hint => hint.supplement === '保濕乳液').map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pickM(['L20.9'], []), ['保濕乳液 建議']);
+assert.deepEqual(pickM(['N18.6'], []), ['保濕乳液 建議']);
+assert.deepEqual(pickM(['E11.9'], ['TESTMETF01']), []);
+assert.deepEqual(pickM(['E11.9'], ['TESTMETF01', 'TESTLINA01']), ['保濕乳液 不反對']);
+assert.deepEqual(pickM(['E11.9'], ['TESTJANU01']), ['保濕乳液 不反對']);
+assert.deepEqual(pickM(['E11.40'], []), ['保濕乳液 不反對']);
+assert.deepEqual(pickM([], [], 'AGE80-89'), ['保濕乳液 不反對']);
+assert.deepEqual(pickM([], [], 'AGE70-79'), []);
+assert.deepEqual(pickM(['L20.9'], ['TESTUREA01']), []);
+assert.deepEqual(pickM(['Z99.81'], []), ['保濕乳液 謹慎']);
 console.log('supplement hints passed');
