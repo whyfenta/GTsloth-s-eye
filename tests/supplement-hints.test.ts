@@ -117,10 +117,11 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
-  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝']);
+  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
+  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
-assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對']);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對']);
 // The two diets as decided on 2026-12-19: hypertension alone is DASH 可 and Mediterranean 平; warfarin is 慎 for both;
 // dialysis is DASH 避 and Mediterranean 慎 (potassium).
 const dietDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }]]);
@@ -148,4 +149,20 @@ assert.deepEqual(pick('牛樟芝', ['K76.0'], []), ['牛樟芝 不反對']);
 assert.deepEqual(pick('牛樟芝', ['K76.0', 'Z94.0'], []), ['牛樟芝 避免']);
 assert.deepEqual(pick('牛樟芝', ['K76.0'], ['TESTWARF01']), ['牛樟芝 謹慎']);
 assert.deepEqual(pick('牛樟芝', ['B18.1'], []), []);
+// 蝦紅素, 芝麻素, 薑黃素 and 銀杏葉 decided on 2026-12-20: hyperlipidaemia is 蝦紅素 平 and warfarin makes it 慎; 芝麻素 needs
+// insomnia (a diagnosis or a hypnotic) on top of hyperlipidaemia; any liver disease makes 薑黃素 避 while knee arthritis is 平;
+// dementia is 銀杏葉 平 and a prescribed ginkgo extract hides it.
+const fourDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }],
+  ['TESTZOLP01', { atc: 'N05CF02', ingredients: 'ZOLPIDEM 10 MG' }], ['TESTGINK01', { atc: 'N06DX02', ingredients: 'GINKGO BILOBA EXTRACT 40 MG' }]]);
+const pick4 = (name: string, dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], fourDrugs, real)
+  .filter(hint => hint.supplement === name).map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pick4('蝦紅素', ['E78.5'], []), ['蝦紅素 不反對']);
+assert.deepEqual(pick4('蝦紅素', ['E78.5'], ['TESTWARF01']), ['蝦紅素 謹慎']);
+assert.deepEqual(pick4('蝦紅素', ['I10'], []), []);
+assert.deepEqual(pick4('芝麻素', ['E78.5'], []), []);
+assert.deepEqual(pick4('芝麻素', ['E78.5'], ['TESTZOLP01']), ['芝麻素 不反對']);
+assert.deepEqual(pick4('薑黃素', ['M17.0'], []), ['薑黃素 不反對']);
+assert.deepEqual(pick4('薑黃素', ['M17.0', 'K76.0'], []), ['薑黃素 避免']);
+assert.deepEqual(pick4('銀杏葉', ['G30.9'], []), ['銀杏葉 不反對']);
+assert.deepEqual(pick4('銀杏葉', ['G30.9'], ['TESTGINK01']), []);
 console.log('supplement hints passed');
