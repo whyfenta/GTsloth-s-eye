@@ -118,10 +118,10 @@ assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperli
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
   '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
-  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液']);
+  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液', '低鈉鹽', '膳食纖維', '蔓越莓', 'B群', '葉酸', '葡萄糖胺']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
-assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對']);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', '膳食纖維 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對']);
 // The two diets as decided on 2026-12-19: hypertension alone is DASH 可 and Mediterranean 平; warfarin is 慎 for both;
 // dialysis is DASH 避 and Mediterranean 慎 (potassium).
 const dietDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }]]);
@@ -182,4 +182,37 @@ assert.deepEqual(pickM([], [], 'AGE80-89'), ['保濕乳液 不反對']);
 assert.deepEqual(pickM([], [], 'AGE70-79'), []);
 assert.deepEqual(pickM(['L20.9'], ['TESTUREA01']), []);
 assert.deepEqual(pickM(['Z99.81'], []), ['保濕乳液 謹慎']);
+// The six decided on 2026-12-21. 低鈉鹽: hypertension is 可 and an ACEI or ARB alone adds no caution, but spironolactone is 慎 and
+// dialysis 避. 膳食纖維: constipation is 可, levothyroxine 慎 (space the doses), a prescribed psyllium hides the greens. 蔓越莓: a woman
+// with a urinary infection is 可, a man 平. B群: long-term metformin and 80 and over are 平, diabetic kidney disease 慎. 葉酸: low-dose
+// methotrexate and a woman of 10–49 on an antiseizure drug are 可, hypertension 平, capecitabine 慎. 葡萄糖胺: osteoarthritis is 平.
+const sixDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTLOSA01: { atc: 'C09CA01', ingredients: 'LOSARTAN 50 MG' }, TESTSPIR01: { atc: 'C03DA01', ingredients: 'SPIRONOLACTONE 25 MG' },
+  TESTLEVO01: { atc: 'H03AA01', ingredients: 'LEVOTHYROXINE SODIUM 50 MCG' }, TESTPSYL01: { atc: 'A06AC01', ingredients: 'PSYLLIUM HUSK POWDER 523.1 MG/GM' },
+  TESTMETF01: { atc: 'A10BA02', ingredients: 'METFORMIN HCL 500 MG' }, TESTMTX001: { atc: 'L04AX03', ingredients: 'METHOTREXATE 2.5 MG' },
+  TESTVALP01: { atc: 'N03AG01', ingredients: 'VALPROATE SODIUM 500 MG' }, TESTCAPE01: { atc: 'L01BC06', ingredients: 'CAPECITABINE 500 MG' },
+}));
+const pick6 = (name: string, dx: string[], codes: string[], age = 'AGE50-59', sex: 'F' | 'M' = 'F') => supplementHints([{ ...rx(dx, codes, age), sex }], sixDrugs, real)
+  .filter(hint => hint.supplement === name).map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pick6('低鈉鹽', ['I10'], ['TESTLOSA01']), ['低鈉鹽 建議']);
+assert.deepEqual(pick6('低鈉鹽', ['I10'], ['TESTSPIR01']), ['低鈉鹽 謹慎']);
+assert.deepEqual(pick6('低鈉鹽', ['I10', 'N18.6'], []), ['低鈉鹽 避免']);
+assert.deepEqual(pick6('低鈉鹽', [], [], 'AGE70-79'), [], 'age alone does not count');
+assert.deepEqual(pick6('膳食纖維', ['K59.00'], []), ['膳食纖維 建議']);
+assert.deepEqual(pick6('膳食纖維', ['K59.00'], ['TESTLEVO01']), ['膳食纖維 謹慎']);
+assert.deepEqual(pick6('膳食纖維', ['K59.00'], ['TESTPSYL01']), []);
+assert.deepEqual(pick6('膳食纖維', ['I10'], []), [], 'hypertension does not count');
+assert.deepEqual(pick6('蔓越莓', ['N39.0'], []), ['蔓越莓 建議']);
+assert.deepEqual(pick6('蔓越莓', ['N39.0'], [], 'AGE50-59', 'M'), ['蔓越莓 不反對']);
+assert.deepEqual(pick6('B群', ['E11.9'], ['TESTMETF01']), ['B群 不反對']);
+assert.deepEqual(pick6('B群', [], [], 'AGE80-89'), ['B群 不反對']);
+assert.deepEqual(pick6('B群', ['E11.22'], ['TESTMETF01']), ['B群 謹慎']);
+assert.deepEqual(pick6('葉酸', ['M06.9'], ['TESTMTX001']), ['葉酸 建議']);
+assert.deepEqual(pick6('葉酸', ['G40.909'], ['TESTVALP01'], 'AGE30-39'), ['葉酸 建議']);
+assert.deepEqual(pick6('葉酸', ['G40.909'], ['TESTVALP01'], 'AGE50-59'), [], 'antiseizure drugs count for women of 10–49 only');
+assert.deepEqual(pick6('葉酸', [], [], 'AGE30-39'), [], 'a woman of childbearing age alone does not count');
+assert.deepEqual(pick6('葉酸', ['I10'], []), ['葉酸 不反對']);
+assert.deepEqual(pick6('葉酸', ['I10', 'C18.9'], ['TESTCAPE01']), ['葉酸 謹慎']);
+assert.deepEqual(pick6('葡萄糖胺', ['M17.0'], []), ['葡萄糖胺 不反對']);
+assert.deepEqual(pick6('葡萄糖胺', ['M54.50'], []), [], 'low back pain does not count');
 console.log('supplement hints passed');
