@@ -117,7 +117,7 @@ assert.deepEqual(fish(['I25.10'], ['TESTASPI01', 'TESTAPIX01']), ['謹慎 抗凝
 assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperlipidaemia do not count');
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
-  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食']);
+  '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
 assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對']);
@@ -139,4 +139,13 @@ assert.deepEqual(diet2(['E11.9'], []).filter(line => line.startsWith('低醣')),
 assert.deepEqual(diet2(['E11.9'], ['TESTEMPA01']).filter(line => line.startsWith('低醣')), ['低醣飲食 避免']);
 assert.deepEqual(diet2([], [], 'AGE70-79'), ['高蛋白飲食 建議']);
 assert.deepEqual(diet2(['F50.00'], []), ['低 FODMAP 飲食 避免', '低醣飲食 避免', '植物性飲食 避免']);
+// SOD and 牛樟芝 decided on 2026-12-20: insomnia is SOD 平; fatty liver is 牛樟芝 平, a transplant makes it 避, and a
+// single antiplatelet adds nothing while warfarin is 慎.
+const pick = (name: string, dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], dietDrugs, real)
+  .filter(hint => hint.supplement === name).map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pick('SOD', ['G47.00'], []), ['SOD 不反對']);
+assert.deepEqual(pick('牛樟芝', ['K76.0'], []), ['牛樟芝 不反對']);
+assert.deepEqual(pick('牛樟芝', ['K76.0', 'Z94.0'], []), ['牛樟芝 避免']);
+assert.deepEqual(pick('牛樟芝', ['K76.0'], ['TESTWARF01']), ['牛樟芝 謹慎']);
+assert.deepEqual(pick('牛樟芝', ['B18.1'], []), []);
 console.log('supplement hints passed');
