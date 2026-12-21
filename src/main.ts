@@ -2,7 +2,8 @@ import './style.css';
 import { inventoryImportGuide } from './inventory-import-guide';
 declare const __APP_VERSION__: string;
 const appVersion = __APP_VERSION__;
-import { barcodeFontText, generatePDF, scanTestRows, type RowHeight } from './pdf';
+import { barcodeFontText } from './barcode-font';
+import type { RowHeight } from './pdf';
 import { admit, canExport, canonicalQuantity, cleanProductName, compareStores, formatQuantity, hasDoubt, inventoryWarning, isNegativeQuantity, isZeroQuantity, LIMITS, mergeRows, needsIndividualReview, sortRows, validationErrors, type InventoryRow, type MergeResult, type PageReport, type SortMode } from './model';
 import { formatDay, today } from './report-date';
 import { DocumentSource, MIN_SCAN_DPI } from './source';
@@ -367,7 +368,8 @@ async function preparePDF(){
   const output=printable(structuredClone(rows));const snapshot=output.rows;const time=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
   const names=source?.files.map(file=>file.file.name)??[];
   const sourceLabel=`來源 ${names.length>1?`${names[0]} 等 ${names.length} 個檔案`:names[0]??''} · 輸出 ${snapshot.length} 筆${output.duplicates?` · 刪除重複 ${output.duplicates} 筆`:''} · 校對版本 ${version} · ${time} 產生`;
-  try{const result=await generatePDF(snapshot,{storeName,sortMode,rowHeight,source:sourceLabel,warning:inventoryWarning(pages,day)});
+  const options={storeName,sortMode,rowHeight,source:sourceLabel,warning:inventoryWarning(pages,day)};
+  try{const {generatePDF}=await import('./pdf');const result=await generatePDF(snapshot,options);
     if(version!==generation)throw new Error('產生 PDF 期間資料或設定已變更，請重新確認修改的項目後再下載。');
     if(date!==formatDay(today()))throw new Error('日期已變更，請重新下載以更新庫存時效警語。');
     const url=URL.createObjectURL(new Blob([result.bytes.slice().buffer],{type:'application/pdf'}));if(pdfUrl)URL.revokeObjectURL(pdfUrl);
@@ -384,6 +386,6 @@ async function downloadPDF(){if(generating)return;try{await preparePDF();saveByt
 el('download-pdf').addEventListener('click',()=>void downloadPDF());
 el('preview-pdf').addEventListener('click',async()=>{try{await preparePDF();currentPDF();el<HTMLIFrameElement>('pdf-frame').src=pdfUrl;el<HTMLAnchorElement>('pdf-open-tab').href=pdfUrl;el<HTMLDialogElement>('pdf-dialog').showModal();}catch(error){showError(error instanceof Error?error.message:'PDF 產生失敗。');}});
 el('close-pdf').addEventListener('click',()=>el<HTMLDialogElement>('pdf-dialog').close());el('dialog-download').addEventListener('click',()=>void downloadPDF());
-el('scan-test').addEventListener('click',async()=>{try{const result=await generatePDF(scanTestRows(),{storeName:'掃描器實機驗收',sortMode:'sku',rowHeight:22.6,title:'相鄰條碼掃讀測試',note:'請以原尺寸 100% 列印，掃描每列，確認六碼與前導零。'});saveBytes(result.bytes,'條碼掃讀測試_A4.pdf');}catch(error){showError(error instanceof Error?error.message:'測試頁產生失敗。');}});
+el('scan-test').addEventListener('click',async()=>{try{const {generatePDF,scanTestRows}=await import('./pdf');const result=await generatePDF(scanTestRows(),{storeName:'掃描器實機驗收',sortMode:'sku',rowHeight:22.6,title:'相鄰條碼掃讀測試',note:'請以原尺寸 100% 列印，掃描每列，確認六碼與前導零。'});saveBytes(result.bytes,'條碼掃讀測試_A4.pdf');}catch(error){showError(error instanceof Error?error.message:'測試頁產生失敗。');}});
 renderQueue();updateReview();
 if(import.meta.env.DEV){Object.defineProperty(window,'inventoryQA',{get:()=>({state:job?.state,completed:job?.completed,total:source?.pages,rows:rows.length,pending:rows.filter(r=>!r.reviewed).length,rejected:pages.filter(p=>p.status==='rejected').length,elapsedSeconds,stats,results:rows,pages,headers:job?.engine.headerDebug})});}
