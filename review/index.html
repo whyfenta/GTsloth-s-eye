@@ -51,7 +51,7 @@
       <div class="progress">
         <strong id="todo">我的待審 —</strong>
         <div class="meter" aria-hidden="true"><i class="m-closed" id="m-closed"></i><i class="m-yes" id="m-agreed"></i><i class="m-no" id="m-split"></i><i class="m-other" id="m-going"></i></div>
-        <div class="counts"><span>已結案 <b id="c-closed">0</b></span><span>達門檻 <b id="c-agreed">0</b></span><span>有分歧 <b id="c-split">0</b></span><span>審核中 <b id="c-going">0</b></span><span>未審 <b id="c-none">0</b></span></div>
+        <div class="counts"><span>已結案 <b id="c-closed">—</b></span><span>達門檻 <b id="c-agreed">—</b></span><span>有分歧 <b id="c-split">—</b></span><span>審核中 <b id="c-going">—</b></span><span>未審 <b id="c-none">—</b></span><span id="count-sync"></span></div>
       </div>
       <div class="tools">
         <div class="tabs" id="tabs" role="group" aria-label="警示等級"></div>
@@ -62,7 +62,7 @@
       <div class="tools">
         <input class="search" id="search" type="search" placeholder="搜尋 ATC、ICD、藥名或中文，例如 C10、I50、心衰竭、Forxiga" aria-label="搜尋規則" />
         <button class="action" id="copy-mine" type="button">複製我的審核結果</button>
-        <button class="action" id="copy-team" type="button">複製團隊統計</button>
+        <button class="action" id="copy-team" type="button" disabled>複製團隊統計</button>
       </div>
       <p class="status" id="status" role="status"></p>
     </div>

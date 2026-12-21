@@ -17,6 +17,7 @@ export interface DeckHost {
   teamVotesOn(id: string): Record<string, Vote>;
   hasPre(item: Item): boolean;
   quorum(): number;
+  teamReady(): boolean;
   atc(): Catalog['atc'];
   buildCard(item: Item): HTMLElement;
   updateCard(item: Item): void;
@@ -105,7 +106,7 @@ export function createDeck(host: DeckHost, box: HTMLElement) {
     for (const item of host.items()) {
       if (!host.mine()[item.id]?.d) continue;
       if (reachedBy(item, host.teamVotesOn(item.id), host.quorum(), host.me())) pushed++;
-      if (firstOn(host.allVotesOn(item.id), host.me())) first++;
+      if (host.teamReady() && firstOn(host.allVotesOn(item.id), host.me())) first++;
     }
     const sum = [`你已讀過 ${read_} 條`, pushed ? `推進 ${pushed} 條達門檻` : '', first ? `當過第一位 ${first} 次` : ''].filter(Boolean).join('・');
     const goals = el('div', 'goals');
@@ -139,7 +140,7 @@ export function createDeck(host: DeckHost, box: HTMLElement) {
     if (!host.name()) { showName(); return; }
     const open = candidates();
     const facts = open.map(item => candidate(item, host.mine()[item.id], othersOn(item.id), host.allVotesOn(item.id), host.hasPre(item), host.quorum()));
-    const next = nextCard(facts, bossSlot(decidedToday().length, goal));
+    const next = nextCard(facts, host.teamReady() && bossSlot(decidedToday().length, goal));
     if (!next) { current = undefined; showEmpty(); return; }
     mount(open.find(item => item.id === next.id)!, next.boss);
   }
@@ -295,8 +296,8 @@ export function createDeck(host: DeckHost, box: HTMLElement) {
     const todays = decidedToday().map(id => byId.get(id)).filter((item): item is Item => !!item);
     const learned = learnedClasses(todays, host.atc());
     const reached = todays.filter(item => reachedBy(item, host.teamVotesOn(item.id), host.quorum(), host.me())).length;
-    const firsts = todays.filter(item => firstOn(host.allVotesOn(item.id), host.me())).length;
-    const team = teamWeek(host.items().map(item => host.teamVotesOn(item.id)), weekStart(new Date()));
+    const firsts = todays.filter(item => host.teamReady() && firstOn(host.allVotesOn(item.id), host.me())).length;
+    const team = host.teamReady() ? teamWeek(host.items().map(item => host.teamVotesOn(item.id)), weekStart(new Date())) : 0;
     const doneBox = el('div', 'donebox');
     doneBox.append(el('h2', '', stacks() > 1 ? '加碼的一疊也完成了' : '今天的一疊完成了'));
     doneBox.append(el('p', 'lead', '今天又多讀到一點書：'));
