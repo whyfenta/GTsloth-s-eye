@@ -17,13 +17,7 @@ export function barcodeBits(sku: string): string {
   JsBarcode(target, sku, { format: 'CODE128C', displayValue: false, width: 1, height: 10, margin: 0 });
   return target.encodings!.map(e => e.data).join('');
 }
-// Libre Barcode maps codewords 0..94 to ASCII 32..126 and 95..106 to 195..206.
-export function barcodeFontText(sku: string): string {
-  if (!/^\d{6}$/.test(sku)) return '';
-  const pairs = [sku.slice(0,2),sku.slice(2,4),sku.slice(4,6)].map(Number);
-  const checksum = (105 + pairs.reduce((sum,n,i)=>sum+n*(i+1),0)) % 103;
-  return [105,...pairs,checksum,106].map(n=>String.fromCharCode(n < 95 ? n+32 : n+100)).join('');
-}
+export { barcodeFontText } from './barcode-font';
 // Source details and warnings appear once, on the first page.
 export type PDFOptions = { storeName: string; sortMode: SortMode; rowHeight: RowHeight; title?: string; note?: string; source?: string; warning?: string };
 export type PDFResult = { bytes: Uint8Array; pageCount: number; barcodeCount: number };
