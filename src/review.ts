@@ -40,6 +40,8 @@ let haystack: Record<string, string> = {};
 let batches: Catalog['batches'] = [];
 let batchOrder: Record<string, number> = {};
 let team: TeamState | undefined;
+let teamLoading = false, teamCurrent = false;
+const teamPendingLabel = () => teamLoading ? '同步中' : '未連線';
 /** The open proposals that came with the site; the team's sheet may know newer ones. */
 let published: Proposal[] = [];
 let mine: Votes = read<Votes>(KEYS.votes) ?? {};
@@ -185,9 +187,8 @@ const conditionWords = (cond: NonNullable<Item['conds']>[number]): string | Node
   return text;
 };
 
-function buildCard(item: Item) {
-  const card = el('article', 'card');
-  card.id = `card-${item.id}`;
+function cardBody(item: Item) {
+  const card = document.createDocumentFragment();
   const head = el('div', 'head');
   const rid = el('span', 'rid', item.id);
   if (legacyId(item.id) !== item.id) rid.title = `115/11/21 以前寫作 ${legacyId(item.id)}`;
@@ -235,6 +236,15 @@ function buildCard(item: Item) {
   if (item.outcome) { const p = el('p', 'outcome'); p.append(el('b', '', '處理結果：'), item.outcome); card.append(p); }
   if (item.approved) { const p = el('p', 'outcome'); p.append(el('b', '', '已結案：'), `${rocDate(item.approved.at)} ${item.approved.n} 位審核者同意，照原樣保留。`); card.append(p); }
 
+  return card;
+}
+
+const renderedProposal = new WeakMap<HTMLElement, Item>();
+function buildCard(item: Item) {
+  const card = el('article', 'card');
+  card.id = `card-${item.id}`;
+  card.append(cardBody(item));
+  if (item.table === 'proposals') renderedProposal.set(card, item);
   const decide = el('div', 'decide');
   decide.append(el('div', 'votes'), el('div', 'opinions'), el('div', 'prereview'));
   if (!closed(item)) {
@@ -268,6 +278,15 @@ function buildCard(item: Item) {
 function updateCard(item: Item) {
   const card = document.getElementById(`card-${item.id}`);
   if (!card) return;
+  const shown = renderedProposal.get(card);
+  if (shown && shown !== item && JSON.stringify(shown) !== JSON.stringify(item)) {
+    // A live proposal can replace the same published ID while its comment box is focused.
+    // Keep the box (and deck controls), but do not leave the old proposal text on screen.
+    const decisions = card.querySelector('.decide')!;
+    for (const part of [...card.children]) if (part !== decisions && !part.classList.contains('decktag')) part.remove();
+    decisions.before(cardBody(item));
+  }
+  if (shown) renderedProposal.set(card, item);
   const vote = mine[item.id];
   card.dataset.d = vote?.d ?? '';
   const pill = card.querySelector('.state')!;
@@ -293,7 +312,8 @@ function updateCard(item: Item) {
   const votes = card.querySelector('.votes')!;
   votes.replaceChildren();
   const status = statusOf(item);
-  if (!closed(item)) { const chip = el('span', 'teamstate', status === '達門檻' ? agreedText(item) : status === '有分歧' ? '有分歧，等負責人決定' : status === '審核中' ? `審核中（門檻 ${quorum()} 位）` : '還沒有人審'); chip.dataset.s = status; votes.append(chip); }
+  if (!closed(item) && !team) votes.append(el('span', 'teamstate', `團隊${teamPendingLabel()}`));
+  else if (!closed(item)) { const chip = el('span', 'teamstate', status === '達門檻' ? agreedText(item) : status === '有分歧' ? '有分歧，等負責人決定' : status === '審核中' ? `審核中（門檻 ${quorum()} 位）` : '還沒有人審'); chip.dataset.s = status; votes.append(chip); }
   for (const [value, cls] of [['同意', 'v-yes'], ['不同意', 'v-no'], ['其他意見', 'v-other']] as [Choice, string][]) {
     if (!counted[value].length) continue;
     const span = el('span', cls);
@@ -370,10 +390,14 @@ function renderCounts() {
   for (const item of items) count[statusOf(item)]++;
   const todo = items.filter(item => !done(item, mine[item.id])).length;
   $('todo').textContent = `我的待審 ${todo} 條`;
-  $('c-closed').textContent = String(count.已結案); $('c-agreed').textContent = String(count.達門檻); $('c-split').textContent = String(count.有分歧);
-  $('c-going').textContent = String(count.審核中); $('c-none').textContent = String(count.未審);
+  $('c-closed').textContent = String(count.已結案); $('c-agreed').textContent = team ? String(count.達門檻) : '—';
+  $('c-split').textContent = team ? String(count.有分歧) : '—';
+  $('c-going').textContent = team ? String(count.審核中) : '—'; $('c-none').textContent = team ? String(count.未審) : '—';
+  $('count-sync').textContent = team ? '' : `團隊${teamPendingLabel()}`;
+  $<HTMLButtonElement>('copy-team').disabled = !team;
+  for (const button of $('filters').querySelectorAll<HTMLButtonElement>('[data-f="split"],[data-f="agreed"]')) button.disabled = !team;
   const width = (n: number) => `${items.length ? n / items.length * 100 : 0}%`;
-  $('m-closed').style.width = width(count.已結案); $('m-agreed').style.width = width(count.達門檻); $('m-split').style.width = width(count.有分歧); $('m-going').style.width = width(count.審核中);
+  $('m-closed').style.width = width(count.已結案); $('m-agreed').style.width = width(team ? count.達門檻 : 0); $('m-split').style.width = width(team ? count.有分歧 : 0); $('m-going').style.width = width(team ? count.審核中 : 0);
   for (const button of $('tabs').children as HTMLCollectionOf<HTMLButtonElement>) {
     const set = items.filter(item => inTab(item, button.dataset.t!));
     const open = set.filter(item => !done(item, mine[item.id])).length;
@@ -413,7 +437,7 @@ function renderTeam() {
   const box = $('team');
   const open = items.filter(item => !closed(item));
   const people = new Set([...Object.keys(team?.reviewers ?? {}), ...(Object.keys(mine).length ? [me.id] : [])]);
-  if (!shared || !people.size) { box.hidden = true; return; }
+  if (!team || !people.size) { box.hidden = true; return; }
   const decidedBy = (id: string, item: Item) => { const vote = allVotesOn(item.id)[id]; return !!vote?.d && !stale(item, vote); };
   const row = el('div', 'team-row');
   row.append(el('span', '', `團隊（結案門檻：${quorum()} 位同意且無人反對）：`));
@@ -500,7 +524,10 @@ function changed(item: Item, typing = false) {
   updateCard(item);
   renderCounts();
   clearTimeout(saveTimer);
-  if (shared) { say('尚未存檔…'); saveTimer = setTimeout(() => { void save(); }, typing ? 1200 : 400); }
+  if (shared) {
+    say(team ? '尚未存檔…' : stored ? '決定先存在這個瀏覽器，連上團隊後會送出。' : '瀏覽器無法存檔，請先複製審核結果。', !stored);
+    if (team) saveTimer = setTimeout(() => { void save(); }, typing ? 1200 : 400);
+  }
   else say(stored ? '已存在這個瀏覽器（只有這台裝置看得到），請按「複製我的審核結果」交給負責人' : '這個瀏覽器無法存檔，請按「複製我的審核結果」保存', true);
 }
 function needName() {
@@ -511,7 +538,7 @@ function needName() {
 
 /** Sends the votes the sheet does not have yet; what could not be sent waits for the next change or the next read. */
 async function save() {
-  if (!shared || saving || !pending.size || !me.name) return;
+  if (!team || saving || !pending.size || !me.name) return;
   saving = true;
   const ids = [...pending].slice(0, 200);
   const sent = Object.fromEntries(ids.map(id => [id, mine[id]]));
@@ -528,35 +555,60 @@ async function save() {
     if (pending.size) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { void save(); }, 15_000); }
   }
 }
-/** Reads everyone's votes and the proposals; this reviewer's own votes are merged, the later one standing. */
-async function load(first = false) {
-  if (!shared) return;
+/** Starts the fetch without touching the catalog, browser votes or UI. The result can safely wait for the catalog. */
+async function fetchTeam() {
   try {
     const response = await fetch(`${REVIEW_ENDPOINT}?code=${encodeURIComponent(code)}&at=${Date.now()}`);
-    const state = teamState(await response.json());
-    if ('error' in state) { sayStore(`${state.error}：請用負責人分享的完整連結重新開啟。決定暫時只存在這個瀏覽器。`, true); return; }
+    return teamState(await response.json());
+  } catch { return undefined; }
+}
+type TeamRead = ReturnType<typeof fetchTeam>;
+let readingTeam = false;
+function renderSync() {
+  if (view.mode === 'deck') deck.refresh();
+  else if (!document.activeElement?.classList.contains('comment')) renderList();
+  else { renderLater = true; for (const item of items) updateCard(item); }
+  renderCounts();
+}
+function showTeamSummary(state: TeamState) {
+  const loaded = reviewRows();
+  const clinical = loaded.filter(proposal => proposal.kind === '臨床併用').length;
+  const notes = [`${Object.keys(state.reviewers).length} 位審核者`, `提案 ${loaded.length - clinical} 項`];
+  if (clinical) notes.push(`臨床併用 ${clinical} 項`);
+  if (state.skipped) notes.push(`另有 ${state.skipped} 項審核資料格式不對，沒有顯示`);
+  if (state.proposalProblem) notes.push(`最新的提案表讀不到（${state.proposalProblem}）；請負責人在 Apps Script 執行 checkProposals`);
+  sayStore(`已連上團隊共用儲存：${notes.join('；')}。`, !!state.proposalProblem);
+}
+/** Merges one team read at a time, only after rule IDs are known; the later personal decision stands. */
+async function load(started?: TeamRead) {
+  if (!shared || !catalog || readingTeam) return;
+  readingTeam = true;
+  try {
+    const state = await (started ?? fetchTeam());
+    teamLoading = false;
+    teamCurrent = !!state && !('error' in state);
+    if (!state || 'error' in state) {
+      const message = state && 'error' in state
+        ? `${state.error}：請用負責人分享的完整連結重新開啟。`
+        : '連不上團隊共用儲存，連上後會自動送出。';
+      sayStore(`${message}${team ? '畫面保留上次同步的團隊資料。' : ''}未送出的決定暫時只存在這個瀏覽器。`, true);
+      if (!team) renderSync();
+      return;
+    }
     // A vote the sheet keeps under a rule's old number counts on the rule as the catalog numbers it (src/rx-ids.ts).
-    team = { ...state, votes: teamVotesFor(state.votes, catalog?.items.map(item => item.id) ?? []) };
+    team = { ...state, votes: teamVotesFor(state.votes, catalog.items.map(item => item.id)) };
     const remote = Object.fromEntries(Object.entries(team.votes).flatMap(([id, byReviewer]) => byReviewer[me.id] ? [[id, byReviewer[me.id]]] : []));
     const merged = mergeVotes(mine, remote);
     for (const [id, vote] of Object.entries(mine)) if (!remote[id] || remote[id].t < vote.t) pending.add(id);
     mine = merged;
     keep(KEYS.votes, mine);
     if (!me.name && state.reviewers[me.id]) { me.name = state.reviewers[me.id]; keep(KEYS.me, me); $<HTMLInputElement>('name').value = me.name; }
-    const loaded = reviewRows();
-    const clinical = loaded.filter(proposal => proposal.kind === '臨床併用').length;
-    const notes = [`${Object.keys(state.reviewers).length} 位審核者`, `提案 ${loaded.length - clinical} 項`];
-    if (clinical) notes.push(`臨床併用 ${clinical} 項`);
-    if (state.skipped) notes.push(`另有 ${state.skipped} 項審核資料格式不對，沒有顯示`);
-    if (state.proposalProblem) notes.push(`最新的提案表讀不到（${state.proposalProblem}），目前顯示隨網站發布的提案；請負責人在 Apps Script 執行 checkProposals`);
-    sayStore(`已連上團隊共用儲存：${notes.join('；')}。`, !!state.proposalProblem);
+    showTeamSummary(team);
     applyItems();
-    if (view.mode === 'deck') deck.refresh();
-    else if (first || !document.activeElement?.classList.contains('comment')) renderList(); else { renderLater = true; for (const item of items) updateCard(item); }
-    renderCounts();
+    renderSync();
     if (pending.size) void save();
-  } catch {
-    sayStore('連不上團隊共用儲存，決定暫時只存在這個瀏覽器，連上後會自動送出。', true);
+  } finally {
+    readingTeam = false;
   }
 }
 const reviewRows = () => [...new Map([...published, ...team?.proposals ?? []].map(proposal => [proposal.id, proposal])).values()];
@@ -576,7 +628,7 @@ function applyItems() {
 
 const deck = createDeck({
   items: listOrder, mine: () => mine, me: () => me.id, allVotesOn, teamVotesOn: votesOn, hasPre: item => preShownOn(item).length > 0,
-  quorum, atc: () => catalog?.atc ?? {}, buildCard, updateCard,
+  quorum, teamReady: () => !!team, atc: () => catalog?.atc ?? {}, buildCard, updateCard,
   ready: () => { if (shared && !me.name) { needName(); return false; } return true; },
   agree: item => choose(item, '同意'), restore,
   name: () => me.name, setName: applyName, isPre,
@@ -675,7 +727,6 @@ function setupBar() {
   name.addEventListener('keydown', event => { if (event.key === 'Enter') saveName(); });
   // A list that changed while a comment was being typed waits until the typing ends.
   document.addEventListener('focusout', () => { setTimeout(() => { if (renderLater && !document.activeElement?.classList.contains('comment')) renderList(); }, 0); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
   window.addEventListener('pagehide', () => { if (pending.size) void save(); });
 }
 function renderBatches() {
@@ -724,7 +775,11 @@ async function start() {
   setMode(view.mode);
   if (!REVIEW_ENDPOINT) sayStore('這個網站還沒有設定團隊共用儲存：你的決定只存在這個瀏覽器，審完請按「複製我的審核結果」交給負責人。', true);
   else if (!code) sayStore('這個連結沒有團隊代碼：你的決定只存在這個瀏覽器。要和團隊一起審核，請用負責人分享的完整連結開啟。', true);
-  else sayStore('正在連線團隊共用儲存…');
+  else { teamLoading = true; sayStore('正在連線團隊共用儲存…'); }
+  const publicRead = fetch(`${import.meta.env.BASE_URL}${REVIEW_PROPOSALS}`, { cache: 'no-cache' })
+    .then(async response => response.ok ? publishedProposals(await response.json()) : [])
+    .catch(() => [] as Proposal[]);
+  const teamRead = shared ? fetchTeam() : undefined;
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}${REVIEW_CATALOG}`, { cache: 'no-cache' });
     const data = await response.json() as Catalog;
@@ -732,10 +787,9 @@ async function start() {
     catalog = data;
   } catch {
     $('list').replaceChildren(el('p', 'empty', '規則清單讀取失敗，請重新整理頁面。'));
+    if (shared) sayStore('規則清單讀取失敗，未套用團隊審核資料。', true);
     return;
   }
-  // The published proposals are an extra: the page works without them.
-  try { published = publishedProposals(await (await fetch(`${import.meta.env.BASE_URL}${REVIEW_PROPOSALS}`, { cache: 'no-cache' })).json()); } catch { published = []; }
   batchOrder = Object.fromEntries(catalog.batches.map((batch, n) => [batch.id, n]));
   // This browser's votes kept under a rule's old number move to the number the catalog uses.
   const rekeyed = votesFor(mine, catalog.items.map(item => item.id));
@@ -747,9 +801,17 @@ async function start() {
   renderList();
   renderCounts();
   if (view.mode === 'deck') deck.show();
-  if (shared) {
-    if (!me.name && view.mode === 'list') needName();
-    await load(true);
+  void publicRead.then(proposals => {
+    if (!proposals.length) return;
+    published = proposals;
+    applyItems();
+    // Update the proposal count, but don't replace a later connection error with a success message.
+    if (team && teamCurrent) showTeamSummary(team);
+    renderSync();
+  });
+  if (teamRead) {
+    void load(teamRead);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
     setInterval(() => { if (!document.hidden) void load(); }, POLL);
   }
 }
