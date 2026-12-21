@@ -196,3 +196,7 @@ C-195,臨床,M03BA M03BB M03BC M03BX08,,年齡,>=65,灰,65 歲以上使用肌肉
 C-196,臨床,C03DA01,,同處方,C09CA03,黃,Valsartan＋spironolactone：併用會增加高血鉀風險，請確認近期血鉀、腎功能，以及開始或調整劑量後的監測安排,美國 spironolactone 仿單 §5.1、§7.1
 C-197,臨床,C10AA05,,同處方,M04AC01,黃,Atorvastatin＋colchicine：併用曾有肌病變與橫紋肌溶解報告，請確認併用必要性，留意肌肉疼痛、無力或深色尿,美國 atorvastatin 仿單 §7.1（Colchicine）
 C-198,臨床,C01BD07,,診斷,I50 I11.0 I13.0 I13.2,黃,Dronedarone＋心衰竭：NYHA 第 IV 級或近期失償住院的心衰竭禁用（死亡率加倍），請確認心衰竭嚴重度與近期是否住院,美國仿單黑框與禁忌（DailyMed Multaq 2025-05）
+C-199,臨床,A10BG03 A10BD05 A10BD09,,診斷,I50 I11.0 I13.0 I13.2,黃,Pioglitazone＋心衰竭：可能引起或加重心衰竭（美國仿單黑框）；有症狀的心衰竭不建議使用，NYHA 第 III–IV 級禁止開始使用，請確認心衰竭狀況與有無水腫、體重快速增加、呼吸喘,美國仿單黑框與禁忌（Actos，openFDA 2025-03-28）
+C-200,臨床,N06CA02,,診斷,F01-F03 G30,黃,Flupentixol／melitracen 複方＋失智症：含抗精神病藥 flupentixol，失智老人使用抗精神病藥死亡風險增加，flupentixol 不核准用於失智相關行為障礙；請確認用藥目的,英國仿單 4.4（Fluanxol 0.5 mg，emc 2021-01）
+C-201,臨床,A10BH01,,腎功能+日劑量,<30;>25 MG,灰,Sitagliptin＋腎功能 eGFR<30：美國仿單建議每日 25 mg，本處方每日超過 25 mg，請確認腎功能與劑量,美國仿單 §2.2（Januvia，openFDA 2026-07-08）
+C-202,臨床,N05CF02,,日劑量,>12.5 MG,灰,Zolpidem 每日超過 12.5 mg：超過仿單每日上限（一般錠 10 mg、長效錠 12.5 mg），次日嗜睡與複雜睡眠行為風險增加；請確認劑量,美國仿單 §2.1（zolpidem tartrate 一般錠）
