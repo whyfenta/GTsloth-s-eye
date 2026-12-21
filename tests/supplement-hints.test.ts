@@ -118,10 +118,11 @@ assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperli
 // The seven added on 2026-12-19 are in the table, each with its own letter, and a statin with high cholesterol reads as their tables say.
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
   '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
-  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液', '低鈉鹽', '膳食纖維', '蔓越莓', 'B群', '葉酸', '葡萄糖胺', '人蔘', '兒茶素', '南非醉茄', '茄紅素', '防曬乳液', '低 GI 飲食']);
+  '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液', '低鈉鹽', '膳食纖維', '蔓越莓', 'B群', '葉酸', '葡萄糖胺', '人蔘', '兒茶素', '南非醉茄', '茄紅素', '防曬乳液', '低 GI 飲食',
+  '紅景天', '精胺酸', '葡萄籽', '低嘌呤飲食', '血壓計', '血糖機', '肌醇']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
-assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', '膳食纖維 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對', '兒茶素 不反對', '低 GI 飲食 不反對']);
+assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', '膳食纖維 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對', '兒茶素 不反對', '低 GI 飲食 不反對', '葡萄籽 不反對']);
 // The two diets as decided on 2026-12-19: hypertension alone is DASH 可 and Mediterranean 平; warfarin is 慎 for both;
 // dialysis is DASH 避 and Mediterranean 慎 (potassium); low GI (2026-12-21) is 慎 there too.
 const dietDrugs = new Map<string, DrugInfo>([['TESTWARF01', { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' }]]);
@@ -129,7 +130,7 @@ const diet = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)],
   .map(hint => `${hint.supplement} ${hint.level}`).sort();
 assert.deepEqual(diet(['I10'], []), ['地中海飲食(無酒) 不反對', '得舒飲食 建議', '植物性飲食 不反對']);
 assert.deepEqual(diet(['I25.10'], ['TESTWARF01']), ['地中海飲食(無酒) 謹慎', '得舒飲食 謹慎', '植物性飲食 謹慎']);
-assert.deepEqual(diet(['I10', 'N18.6'], []), ['低 GI 飲食 謹慎', '低醣飲食 避免', '地中海飲食(無酒) 謹慎', '得舒飲食 避免', '植物性飲食 謹慎', '高蛋白飲食 建議']);
+assert.deepEqual(diet(['I10', 'N18.6'], []), ['低 GI 飲食 謹慎', '低嘌呤飲食 謹慎', '低醣飲食 避免', '地中海飲食(無酒) 謹慎', '得舒飲食 避免', '植物性飲食 謹慎', '高蛋白飲食 建議']);
 // The four diets decided on 2026-12-20: irritable bowel is low FODMAP 可; type 2 diabetes is low-carb 可 but an SGLT2 inhibitor
 // makes it 避; 65 and over is high-protein 可 by age alone; an eating disorder is 避 for low FODMAP, low-carb and plant-based (and low GI, 2026-12-21).
 assert.deepEqual(diet(['K58.9'], []), ['低 FODMAP 飲食 建議']);
@@ -139,7 +140,7 @@ const diet2 = (dx: string[], codes: string[], age?: string) => supplementHints([
 assert.deepEqual(diet2(['E11.9'], []).filter(line => line.startsWith('低醣')), ['低醣飲食 建議']);
 assert.deepEqual(diet2(['E11.9'], ['TESTEMPA01']).filter(line => line.startsWith('低醣')), ['低醣飲食 避免']);
 assert.deepEqual(diet2([], [], 'AGE70-79'), ['高蛋白飲食 建議']);
-assert.deepEqual(diet2(['F50.00'], []), ['低 FODMAP 飲食 避免', '低 GI 飲食 避免', '低醣飲食 避免', '植物性飲食 避免']);
+assert.deepEqual(diet2(['F50.00'], []), ['低 FODMAP 飲食 避免', '低 GI 飲食 避免', '低嘌呤飲食 避免', '低醣飲食 避免', '植物性飲食 避免']);
 // SOD and 牛樟芝 decided on 2026-12-20: insomnia is SOD 平; fatty liver is 牛樟芝 平, a transplant makes it 避, and a
 // single antiplatelet adds nothing while warfarin is 慎.
 const pick = (name: string, dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], dietDrugs, real)
@@ -244,4 +245,40 @@ assert.deepEqual(pickN('防曬乳液', [], ['TESTHCTZ01']), ['防曬乳液 不�
 assert.deepEqual(pickN('低 GI 飲食', ['E11.9'], []), ['低 GI 飲食 建議']);
 assert.deepEqual(pickN('低 GI 飲食', [], ['TESTEMPA01']), [], 'an SGLT2 inhibitor alone does not count');
 assert.deepEqual(pickN('低 GI 飲食', ['E11.9', 'F50.00'], []), ['低 GI 飲食 避免']);
+// The seven decided on 2026-12-21 evening. 紅景天: tiredness is 平, an antidepressant 慎, bipolar disorder 避. 精胺酸: a pressure ulcer is
+// 可, an acute heart attack 避. 葡萄籽: high cholesterol is 平, warfarin 慎. 低嘌呤飲食: gout or allopurinol is 可. 血壓計: hypertension or an
+// ARB is 可, atrial fibrillation 平, dialysis 慎, diabetes only with two or more glucose-lowering drugs. 血糖機: insulin or a sulfonylurea is
+// 可, type 2 diabetes 平, an SGLT2 inhibitor alone not. 肌醇: polycystic ovaries is 可, male infertility 平 for men only, lithium 慎.
+const batchDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTSERT01: { atc: 'N06AB06', ingredients: 'SERTRALINE 50 MG' }, TESTWARF03: { atc: 'B01AA03', ingredients: 'WARFARIN 1 MG' },
+  TESTALLO01: { atc: 'M04AA01', ingredients: 'ALLOPURINOL 100 MG' }, TESTLOSA01: { atc: 'C09CA01', ingredients: 'LOSARTAN 50 MG' },
+  TESTMETF03: { atc: 'A10BA02', ingredients: 'METFORMIN HCL 500 MG' }, TESTGLIC01: { atc: 'A10BB09', ingredients: 'GLICLAZIDE 30 MG' },
+  TESTINSU01: { atc: 'A10AE04', ingredients: 'INSULIN GLARGINE 100 IU/ML' }, TESTEMPA02: { atc: 'A10BK03', ingredients: 'EMPAGLIFLOZIN 10 MG' },
+  TESTLITH01: { atc: 'N05AN01', ingredients: 'LITHIUM CARBONATE 300 MG' },
+}));
+const pickB = (name: string, dx: string[], codes: string[], age = 'AGE50-59', sex: 'F' | 'M' = 'F') => supplementHints([{ ...rx(dx, codes, age), sex }], batchDrugs, real)
+  .filter(hint => hint.supplement === name).map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pickB('紅景天', ['R53.83'], []), ['紅景天 不反對']);
+assert.deepEqual(pickB('紅景天', ['F32.9'], ['TESTSERT01']), ['紅景天 謹慎']);
+assert.deepEqual(pickB('紅景天', ['F31.9'], []), ['紅景天 避免']);
+assert.deepEqual(pickB('精胺酸', ['L89.152'], []), ['精胺酸 建議']);
+assert.deepEqual(pickB('精胺酸', ['I10', 'I21.9'], []), ['精胺酸 避免']);
+assert.deepEqual(pickB('葡萄籽', ['E78.5'], []), ['葡萄籽 不反對']);
+assert.deepEqual(pickB('葡萄籽', ['E78.5'], ['TESTWARF03']), ['葡萄籽 謹慎']);
+assert.deepEqual(pickB('低嘌呤飲食', ['M10.9'], []), ['低嘌呤飲食 建議']);
+assert.deepEqual(pickB('低嘌呤飲食', [], ['TESTALLO01']), ['低嘌呤飲食 建議']);
+assert.deepEqual(pickB('血壓計', ['I10'], []), ['血壓計 建議']);
+assert.deepEqual(pickB('血壓計', [], ['TESTLOSA01']), ['血壓計 建議']);
+assert.deepEqual(pickB('血壓計', ['I48.91'], []), ['血壓計 不反對']);
+assert.deepEqual(pickB('血壓計', ['I10', 'N18.6'], []), ['血壓計 謹慎']);
+assert.deepEqual(pickB('血壓計', [], ['TESTMETF03']), [], 'one glucose-lowering drug alone does not count');
+assert.deepEqual(pickB('血壓計', [], ['TESTMETF03', 'TESTGLIC01']), ['血壓計 不反對']);
+assert.deepEqual(pickB('血糖機', [], ['TESTINSU01']), ['血糖機 建議']);
+assert.deepEqual(pickB('血糖機', [], ['TESTGLIC01']), ['血糖機 建議']);
+assert.deepEqual(pickB('血糖機', ['E11.9'], []), ['血糖機 不反對']);
+assert.deepEqual(pickB('血糖機', [], ['TESTEMPA02']), [], 'an SGLT2 inhibitor alone does not count');
+assert.deepEqual(pickB('肌醇', ['E28.2'], []), ['肌醇 建議']);
+assert.deepEqual(pickB('肌醇', ['N46.9'], [], 'AGE30-39', 'M'), ['肌醇 不反對']);
+assert.deepEqual(pickB('肌醇', ['N46.9'], [], 'AGE30-39', 'F'), [], 'male infertility counts for men only');
+assert.deepEqual(pickB('肌醇', ['E28.2'], ['TESTLITH01']), ['肌醇 謹慎']);
 console.log('supplement hints passed');
