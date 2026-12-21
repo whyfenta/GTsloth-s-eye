@@ -6,7 +6,7 @@ import { loadProducts } from './products';
 import type { RxFacts } from './rx-check';
 import { rxCheckOn } from './rx-check-config';
 import { renderPatient, renderRxCheck, renderSupplementHints } from './rx-check-ui';
-import { loadRxData, type RxData } from './rx-data';
+import { loadRxData, loadSupplementHints, type RxData } from './rx-data';
 import { failureLine } from './prescription-sample';
 import { FailureLog, sampleOf, sampleRecords, sendSamples, withDrugs, type PendingSample, type SampleInput } from './rx-sample';
 import { SAMPLE_ENDPOINT, samplesOn } from './sample-config';
@@ -49,6 +49,9 @@ let catalog: Map<string, Product[]> | undefined;
 /** 處方警示: off unless switched on (src/rx-check-config.ts); its rules and lookups load on the first scan. */
 const rxOn = rxCheckOn(location.search);
 let rxData: RxData | undefined;
+let hintsStarted = false;
+let hintsSettled = false;
+let supplements: RxData['supplements'];
 /** Why the rule data did not load; the next scan tries again. */
 let rxError = '';
 /** 處方樣本: on whenever src/sample-config.ts has an address (?samples=0 turns it off). The check summary needs the rule data too. */
@@ -360,6 +363,15 @@ function fillItem(item: Item) {
 }
 /** The cards' drug names for the check: the product lookup's once it has loaded ('' until then, and the NHI ingredients stand in). */
 const drugNames = (item: Item) => item.drugs.map(drug => drug.product?.name ?? [...new Set(drug.products.map(product => product.name))].join('／'));
+const checkedParts = (group: number[]) => group.map(index => ({ rx: items[index].rx, names: drugNames(items[index]), label: `第 ${index + 1} 張` }));
+function showHints(box: HTMLElement, parts: ReturnType<typeof checkedParts>, data: RxData) {
+  if (!hintsSettled) {
+    box.hidden = false;
+    box.replaceChildren(make('p', 'rx-title', '保健提示'), make('p', 'hint', '保健提示資料載入中…'));
+    return;
+  }
+  renderSupplementHints(box, parts, { ...data, supplements });
+}
 /** The cards scanned for the same patient as this one, itself included, as their card numbers. */
 function patientOf(item: Item): number[] {
   const index = items.indexOf(item);
@@ -389,10 +401,10 @@ function showChecks() {
   const data = rxData;
   for (const group of patientGroups(items.map(item => item.person))) {
     const cards = group.map(index => `第 ${index + 1} 張`), last = items[group.at(-1)!];
-    const parts = group.map(index => ({ rx: items[index].rx, names: drugNames(items[index]), label: `第 ${index + 1} 張` }));
+    const parts = checkedParts(group);
     const level = renderRxCheck(last.check, parts, data);
     // 保健提示 sit under the check and leave the cards' colour to it.
-    renderSupplementHints(last.hints, parts, data);
+    showHints(last.hints, parts, data);
     // Every card of the patient takes the colour of the highest red or yellow warning, a pale one the eye catches while typing.
     for (const index of group) {
       if (level) items[index].element.dataset.rxLevel = level;
@@ -406,10 +418,25 @@ function showChecks() {
 }
 /** The rule data on the first scan with the check or samples on; a failed load is tried again on the next scan. */
 function loadChecks() {
-  if (!(rxOn || samples) || rxData) return;
-  rxError = '';
-  loadRxData().then(loaded => { rxData = loaded; reidentify(); })
-    .catch((error: Error) => { if (rxData) return; rxError = error.message; showChecks(); });
+  if (!(rxOn || samples)) return;
+  if (!rxData) {
+    rxError = '';
+    loadRxData().then(loaded => { rxData = loaded; reidentify(); })
+      .catch((error: Error) => { if (rxData) return; rxError = error.message; showChecks(); });
+  }
+  if (rxOn && !hintsStarted) {
+    hintsStarted = true;
+    void loadSupplementHints().then(loaded => {
+      supplements = loaded;
+      hintsSettled = true;
+      const data = rxData;
+      if (!data) return; // When the required data arrives, showChecks will render both.
+      // Update hints only, preserving any opened warning details and the card colours.
+      for (const group of patientGroups(items.map(item => item.person))) {
+        showHints(items[group.at(-1)!].hints, checkedParts(group), data);
+      }
+    });
+  }
 }
 function lookup(item: Item) {
   const input = item.element.querySelector<HTMLInputElement>('[data-role=hospital]')!;

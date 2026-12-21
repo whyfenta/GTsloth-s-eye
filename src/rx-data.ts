@@ -31,22 +31,24 @@ export function readRxData(rules: RuleFileJson, drugs: DrugFile, icd: IcdFile, s
   };
 }
 let pending: Promise<RxData> | undefined;
+let pendingHints: Promise<HintRule[] | undefined> | undefined;
 /**
- * The three files whole (~8 MB, gzip ~1 MB), on the first scan with the check switched on, so no request depends on a
- * prescription. A failed load is retried on the next scan. The small 保健提示 table comes with them; if it fails, only it is missing.
+ * The three required files load whole on the first scan, so no request depends on a prescription.
+ * A failed load is retried on the next scan. This promise never waits for the optional hints.
  */
 export function loadRxData(): Promise<RxData> {
   if (!pending) {
-    // 保健提示 load beside the check; a failure leaves them out and the check as it is.
-    const supplements = json<SupplementFile>('rx/supplements.json').catch(() => undefined);
     pending = Promise.all([json<RuleFileJson>('rx/rules.json'), json<DrugFile>('rx/drugs.json'), json<IcdFile>('rx/icd10cm.json')])
       .catch(() => { throw new Error('處方警示資料載入失敗，下次掃碼會再試。'); })
-      .then(async ([rules, drugs, icd]) => {
-        const data = readRxData(rules, drugs, icd), table = await supplements;
-        try { if (table) data.supplements = compileHints(table.rows); } catch { /* Shown as not loaded; the check stands. */ }
-        return data;
-      });
+      .then(([rules, drugs, icd]) => readRxData(rules, drugs, icd));
     pending.catch(() => { pending = undefined; });
   }
   return pending;
+}
+
+/** Fetch beside the prescription check; a download or compilation failure affects hints only. */
+export function loadSupplementHints(): Promise<HintRule[] | undefined> {
+  return pendingHints ??= json<SupplementFile>('rx/supplements.json')
+    .then(table => compileHints(table.rows))
+    .catch(() => undefined);
 }
