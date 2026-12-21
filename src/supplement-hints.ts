@@ -162,8 +162,12 @@ export function supplementHints(parts: RxFacts[], drugs: Map<string, DrugInfo>, 
   return hints.sort((a, b) => RANK[a.level] - RANK[b.level]);
 }
 
-/** One line on the card: its level (for the badge) and its text. */
-export interface HintLine { level: HintLevel; text: string }
+/**
+ * One line on the card: its level (for the badge) and its text. names are the supplements the line opens with, in order and
+ * joined by 、, and rest what follows them (the situations after ：, or nothing), so text is names.join('、') + rest; the card
+ * reads names to give a diet's name its 飲食說明 (src/diet-notes.ts).
+ */
+export interface HintLine { level: HintLevel; text: string; names: string[]; rest: string }
 /** The levels that share one line per level on a card, names only, their situations folded (115/12/19: 慎 joined 可 and 平). */
 export const FOLDED: HintLevel[] = ['謹慎', '建議', '不反對'];
 /**
@@ -172,11 +176,14 @@ export const FOLDED: HintLevel[] = ['謹慎', '建議', '不反對'];
  * their situations wait in reasons, which the card folds away.
  */
 export function compactHints(hints: SupplementHint[]): { shown: HintLine[]; reasons: HintLine[] } {
-  const line = (hint: SupplementHint): HintLine => ({ level: hint.level, text: `${hint.supplement}：${hint.scenes.join('、')}` });
+  const line = (hint: SupplementHint): HintLine => {
+    const rest = `：${hint.scenes.join('、')}`;
+    return { level: hint.level, text: `${hint.supplement}${rest}`, names: [hint.supplement], rest };
+  };
   const shown = hints.filter(hint => !FOLDED.includes(hint.level)).map(line);
   for (const level of FOLDED) {
     const names = hints.filter(hint => hint.level === level).map(hint => hint.supplement);
-    if (names.length) shown.push({ level, text: names.join('、') });
+    if (names.length) shown.push({ level, text: names.join('、'), names, rest: '' });
   }
   return { shown, reasons: hints.filter(hint => FOLDED.includes(hint.level)).map(line) };
 }

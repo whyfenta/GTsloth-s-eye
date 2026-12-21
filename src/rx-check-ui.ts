@@ -1,6 +1,7 @@
 import { checkPrescriptions, DEPARTMENTS, dxLabel, dxParts, icdDisplay, SUPPLIES, type Layer, type Level, type RxFacts } from './rx-check';
 import type { RxData } from './rx-data';
 import { compactHints, HINT_BADGE, HINT_TONE, supplementHints, type HintLine } from './supplement-hints';
+import { DIET_NOTE_ROWS, dietNote, type DietNote } from './diet-notes';
 
 interface Line { level: Level | Layer; drug: string; text: string; fold?: string }
 const RANK: Record<Level, number> = { 紅: 0, 黃: 1, 灰: 2 };
@@ -115,6 +116,96 @@ export function renderRxCheck(box: HTMLElement, parts: CheckedPart[], data: RxDa
 }
 
 /**
+ * A 保健提示 line's text with each diet's name as a button that opens its 飲食說明 (src/diet-notes.ts) beside it: on hover with
+ * a mouse, on keyboard focus, and by a tap on touch screens, where a tap elsewhere, a second tap or Esc closes it. Other names
+ * stay plain text. One box is open at a time.
+ */
+function hintText(text: string, names: string[], rest: string): HTMLElement {
+  const span = make('span');
+  if (!names.some(name => dietNote(name))) {
+    span.textContent = text;
+    return span;
+  }
+  names.forEach((name, index) => {
+    if (index) span.append('、');
+    const note = dietNote(name);
+    span.append(note ? dietName(name, note) : name);
+  });
+  if (rest) span.append(rest);
+  return span;
+}
+
+let dietNoteCount = 0;
+let openDiet: { wrap: HTMLElement; close: () => void } | undefined;
+function closeOpenDiet(): void {
+  openDiet?.close();
+}
+function dietName(name: string, note: DietNote): HTMLElement {
+  const wrap = make('span', 'diet');
+  const button = make('button', 'diet-name', name);
+  button.type = 'button';
+  const box = make('span', 'diet-note');
+  box.id = `diet-note-${++dietNoteCount}`;
+  box.setAttribute('role', 'tooltip');
+  box.hidden = true;
+  const card = make('span', 'diet-card');
+  card.append(make('strong', 'diet-title', name));
+  const rows = make('dl');
+  for (const { key, label } of DIET_NOTE_ROWS) {
+    const dt = make('dt', '', label);
+    dt.dataset.row = key;
+    rows.append(dt, make('dd', '', note[key]));
+  }
+  card.append(rows);
+  box.append(card);
+  button.setAttribute('aria-describedby', box.id);
+  button.setAttribute('aria-expanded', 'false');
+  wrap.append(button, box);
+
+  let pinned = false;
+  const close = () => {
+    pinned = false;
+    box.hidden = true;
+    box.classList.remove('up');
+    box.style.removeProperty('--shift');
+    button.setAttribute('aria-expanded', 'false');
+    if (openDiet?.wrap === wrap) openDiet = undefined;
+  };
+  const open = () => {
+    if (openDiet && openDiet.wrap !== wrap) openDiet.close();
+    openDiet = { wrap, close };
+    if (!box.hidden) return;
+    box.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    // Keep the box on screen: shift it left at the right edge, and open it above the name when there is no room below.
+    const rect = box.getBoundingClientRect();
+    const margin = 8;
+    const shift = Math.min(0, window.innerWidth - margin - rect.right) + Math.max(0, margin - rect.left);
+    if (shift) box.style.setProperty('--shift', `${shift}px`);
+    if (rect.bottom > window.innerHeight - margin && button.getBoundingClientRect().top - rect.height > margin) box.classList.add('up');
+  };
+  wrap.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') open(); });
+  wrap.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse' && !pinned) close(); });
+  button.addEventListener('focus', open);
+  wrap.addEventListener('focusout', event => {
+    if (!pinned && !wrap.contains(event.relatedTarget as Node | null)) close();
+  });
+  button.addEventListener('click', () => {
+    if (pinned) close();
+    else { open(); pinned = true; }
+  });
+  wrap.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !box.hidden) { event.stopPropagation(); close(); }
+  });
+  return wrap;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', event => {
+    if (openDiet && !openDiet.wrap.contains(event.target as Node | null)) closeOpenDiet();
+  });
+}
+
+/**
  * 保健提示 under 處方警示 on the 憑單 page, never printed: 避 (避免, the warnings' own red) one line a supplement with the
  * situations that gave it; 慎 (謹慎, their yellow), 可 (建議, green) and 平 (不反對, pale green) one line each naming the
  * supplements, their situations folded under 慎、可、平的原因 (compactHints). It returns nothing on purpose: the cards' colour is
@@ -130,11 +221,11 @@ export function renderSupplementHints(box: HTMLElement, parts: CheckedPart[], da
   box.hidden = !hints.length;
   const lines = (items: HintLine[]) => {
     const ul = make('ul');
-    for (const { level, text } of items) {
+    for (const { level, text, names, rest } of items) {
       const li = make('li');
       const badge = make('span', 'rx-level', HINT_BADGE[level]);
       badge.dataset.level = HINT_TONE[level];
-      li.append(badge, make('span', '', text));
+      li.append(badge, hintText(text, names, rest));
       ul.append(li);
     }
     return ul;
