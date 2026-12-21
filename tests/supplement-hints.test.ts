@@ -63,6 +63,9 @@ const many = compactHints([
 assert.deepEqual(many.shown.map(line => `${line.level} ${line.text}`), ['避免 紅麴：已用 statin', '謹慎 魚油', '建議 魚油2、多醣體', '不反對 益生菌']);
 assert.deepEqual(many.reasons.map(line => line.text), ['魚油：抗凝血劑', '魚油2：高三酸甘油酯', '多醣體：高膽固醇', '益生菌：便秘']);
 assert.deepEqual(compactHints([{ supplement: '紅麴', level: '避免', scenes: ['已用 statin'] }]).reasons, []);
+// names and rest rebuild each line, so the card can make a diet's name open its 飲食說明.
+for (const line of [...many.shown, ...many.reasons]) assert.equal(line.text, line.names.join('、') + line.rest);
+assert.deepEqual(many.shown.map(line => line.names), [['紅麴'], ['魚油'], ['魚油2', '多醣體'], ['益生菌']]);
 
 // 性別 reads the QR's sex, 成分 the NHI ingredients, and a vaginal route is local like the eye or the skin.
 const sexRules = compileHints(table('測試品,S01,不反對,更年期,診斷+性別,N95.1;女,,', '測試品,M01,已開立,已有,成分,MAGNESIUM OXIDE,,', '測試品,M02,不反對,荷爾蒙,全身藥品,G03C,,'));
