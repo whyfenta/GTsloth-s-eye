@@ -110,3 +110,8 @@ B01AA03,Warfarin,I21 I22 I25.2,仿單,心肌梗塞後降低死亡、再梗塞與
 C04AD03,Pentoxifylline,N18 E11.2,常見仿單外,慢性腎病蛋白尿
 N02CC,Triptan 類,G43,仿單,偏頭痛急性發作
 N07CA03,Flunarizine,G43,仿單,偏頭痛預防
+L04AX03,Methotrexate,M05-M06,常見仿單外,類風濕性關節炎（國內仿單列於警語，不在適應症）
+L04AK01,Leflunomide,M05-M06,仿單,類風濕性關節炎（歐盟仿單）
+L04AH02,Everolimus,Z94.0 Z94.4,仿單,腎臟、肝臟移植
+L04AH01,Sirolimus,Z94.0,仿單,腎臟移植
+L04AA06,Mycophenolate,Z94.0 Z94.1 Z94.4,仿單,腎臟、心臟、肝臟移植
