@@ -122,7 +122,7 @@ assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperli
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
   '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
   '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液', '低鈉鹽', '膳食纖維', '蔓越莓', 'B群', '葉酸', '葡萄糖胺', '人蔘', '兒茶素', '南非醉茄', '茄紅素', '防曬乳液', '低 GI 飲食',
-  '紅景天', '精胺酸', '葡萄籽', '低嘌呤飲食', '血壓計', '血糖機', '肌醇']);
+  '紅景天', '精胺酸', '葡萄籽', '低嘌呤飲食', '血壓計', '血糖機', '肌醇', '口腔清潔']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
 assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', '膳食纖維 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對', '兒茶素 不反對', '低 GI 飲食 不反對', '葡萄籽 不反對']);
@@ -284,4 +284,22 @@ assert.deepEqual(pickB('肌醇', ['E28.2'], []), ['肌醇 建議']);
 assert.deepEqual(pickB('肌醇', ['N46.9'], [], 'AGE30-39', 'M'), ['肌醇 不反對']);
 assert.deepEqual(pickB('肌醇', ['N46.9'], [], 'AGE30-39', 'F'), [], 'male infertility counts for men only');
 assert.deepEqual(pickB('肌醇', ['E28.2'], ['TESTLITH01']), ['肌醇 謹慎']);
+// 口腔清潔 decided on 2026-12-22 (toothbrush, interdental cleaning, fluoride toothpaste, mouthwash, denture care as one item):
+// Sjögren's or periodontitis is 可, diabetes and coronary disease 平, an inhaled corticosteroid 平 (rinse after use),
+// hypertension alone and amlodipine alone not; it has no 慎 or 避 rows.
+const oralDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTMETF04: { atc: 'A10BA02', ingredients: 'METFORMIN HCL 500 MG' }, TESTBUDE01: { atc: 'R03AK07', ingredients: 'BUDESONIDE 160 MCG+FORMOTEROL 4.5 MCG' },
+  TESTAMLO01: { atc: 'C08CA01', ingredients: 'AMLODIPINE 5 MG' }, TESTNIFE01: { atc: 'C08CA05', ingredients: 'NIFEDIPINE 30 MG' },
+  TESTDONE01: { atc: 'N06DA02', ingredients: 'DONEPEZIL HCL 5 MG' },
+}));
+const pickO = (dx: string[], codes: string[]) => supplementHints([rx(dx, codes)], oralDrugs, real)
+  .filter(hint => hint.supplement === '口腔清潔').map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pickO(['M35.00'], []), ['口腔清潔 建議']);
+assert.deepEqual(pickO(['K05.30'], []), ['口腔清潔 建議']);
+assert.deepEqual(pickO([], ['TESTMETF04']), ['口腔清潔 不反對']);
+assert.deepEqual(pickO(['I25.10'], []), ['口腔清潔 不反對']);
+assert.deepEqual(pickO([], ['TESTDONE01']), ['口腔清潔 不反對']);
+assert.deepEqual(pickO(['J45.909'], ['TESTBUDE01']), ['口腔清潔 不反對']);
+assert.deepEqual(pickO([], ['TESTNIFE01']), ['口腔清潔 不反對']);
+assert.deepEqual(pickO(['I10'], ['TESTAMLO01']), [], 'hypertension and amlodipine alone do not count');
 console.log('supplement hints passed');
