@@ -122,7 +122,7 @@ assert.deepEqual(fish(['I10', 'E78.5'], []), [], 'hypertension and plain hyperli
 assert.deepEqual([...new Set(real.map(rule => rule.supplement))], ['益生菌', '魚油', '鈣', '維生素 D', 'Q10', '紅麴', '蜂膠', '多醣體', '葉黃素',
   '鐵', '鋅', '鎂', '大豆異黃酮', '麩醯胺酸', '苦瓜胜肽', 'IgY', '地中海飲食(無酒)', '得舒飲食', '低 FODMAP 飲食', '低醣飲食', '植物性飲食', '高蛋白飲食', 'SOD', '牛樟芝',
   '蝦紅素', '芝麻素', '薑黃素', '銀杏葉', '保濕乳液', '低鈉鹽', '膳食纖維', '蔓越莓', 'B群', '葉酸', '葡萄糖胺', '人蔘', '兒茶素', '南非醉茄', '茄紅素', '防曬乳液', '低 GI 飲食',
-  '紅景天', '精胺酸', '葡萄籽', '低嘌呤飲食', '血壓計', '血糖機', '肌醇', '口腔清潔']);
+  '紅景天', '精胺酸', '葡萄籽', '低嘌呤飲食', '血壓計', '血糖機', '肌醇', '口腔清潔', '防跌輔具']);
 const statinDrugs = new Map<string, DrugInfo>([['TESTSTAT01', { atc: 'C10AA05', ingredients: 'ATORVASTATIN 10 MG' }]]);
 const statinHints = supplementHints([rx(['E78.5'], ['TESTSTAT01'])], statinDrugs, real).map(hint => `${hint.supplement} ${hint.level}`);
 assert.deepEqual(statinHints, ['紅麴 避免', '多醣體 建議', '植物性飲食 建議', '膳食纖維 建議', 'Q10 不反對', '地中海飲食(無酒) 不反對', '得舒飲食 不反對', '蝦紅素 不反對', '兒茶素 不反對', '低 GI 飲食 不反對', '葡萄籽 不反對']);
@@ -302,4 +302,19 @@ assert.deepEqual(pickO([], ['TESTDONE01']), ['口腔清潔 不反對']);
 assert.deepEqual(pickO(['J45.909'], ['TESTBUDE01']), ['口腔清潔 不反對']);
 assert.deepEqual(pickO([], ['TESTNIFE01']), ['口腔清潔 不反對']);
 assert.deepEqual(pickO(['I10'], ['TESTAMLO01']), [], 'hypertension and amlodipine alone do not count');
+// 防跌輔具 decided on 2026-12-31 (non-slip mats, grab bars, night lights, non-slip shoes, canes and walkers, hip protectors as one item):
+// a fall or fragility fracture and knee or hip osteoarthritis are 可; Parkinson's, and age 65+ with a sedative, are 平;
+// 80+ alone is 平 (check gait); 70–79 alone and a sedative under 65 are not; it has no 慎 or 避 rows.
+const fallDrugs = new Map<string, DrugInfo>(Object.entries({
+  TESTZOLP01: { atc: 'N05CF02', ingredients: 'ZOLPIDEM TARTRATE 10 MG' }, TESTLEVO01: { atc: 'N04BA02', ingredients: 'LEVODOPA 100 MG+CARBIDOPA 25 MG' },
+}));
+const pickF = (dx: string[], codes: string[], age = 'AGE40-49') => supplementHints([rx(dx, codes, age)], fallDrugs, real)
+  .filter(hint => hint.supplement === '防跌輔具').map(hint => `${hint.supplement} ${hint.level}`);
+assert.deepEqual(pickF(['S72.001A'], []), ['防跌輔具 建議']);
+assert.deepEqual(pickF(['M17.11'], []), ['防跌輔具 建議']);
+assert.deepEqual(pickF([], ['TESTLEVO01']), ['防跌輔具 不反對']);
+assert.deepEqual(pickF([], ['TESTZOLP01'], 'AGE65-69'), ['防跌輔具 不反對']);
+assert.deepEqual(pickF([], ['TESTZOLP01']), [], 'a sedative under 65 does not count');
+assert.deepEqual(pickF([], [], 'AGE80-89'), ['防跌輔具 不反對']);
+assert.deepEqual(pickF([], [], 'AGE70-79'), [], 'age 70-79 alone does not count');
 console.log('supplement hints passed');
