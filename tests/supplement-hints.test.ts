@@ -306,7 +306,7 @@ assert.deepEqual(pickO(['I10'], ['TESTAMLO01']), [], 'hypertension and amlodipin
 // a fall or fragility fracture and knee or hip osteoarthritis are 可; Parkinson's, and age 65+ with a sedative, are 平;
 // 80+ alone is 平 (check gait); 70–79 alone and a sedative under 65 are not; it has no 慎 or 避 rows.
 const fallDrugs = new Map<string, DrugInfo>(Object.entries({
-  TESTZOLP01: { atc: 'N05CF02', ingredients: 'ZOLPIDEM TARTRATE 10 MG' }, TESTLEVO01: { atc: 'N04BA02', ingredients: 'LEVODOPA 100 MG+CARBIDOPA 25 MG' },
+  TESTZOLP01: { atc: 'N05CF02', ingredients: 'ZOLPIDEM TARTRATE 10 MG' }, TESTCHLZ01: { atc: 'M03BB03', ingredients: 'CHLORZOXAZONE 200 MG' }, TESTLEVO01: { atc: 'N04BA02', ingredients: 'LEVODOPA 100 MG+CARBIDOPA 25 MG' },
 }));
 const pickF = (dx: string[], codes: string[], age = 'AGE40-49') => supplementHints([rx(dx, codes, age)], fallDrugs, real)
   .filter(hint => hint.supplement === '防跌輔具').map(hint => `${hint.supplement} ${hint.level}`);
@@ -315,6 +315,8 @@ assert.deepEqual(pickF(['M17.11'], []), ['防跌輔具 建議']);
 assert.deepEqual(pickF([], ['TESTLEVO01']), ['防跌輔具 不反對']);
 assert.deepEqual(pickF([], ['TESTZOLP01'], 'AGE65-69'), ['防跌輔具 不反對']);
 assert.deepEqual(pickF([], ['TESTZOLP01']), [], 'a sedative under 65 does not count');
+assert.deepEqual(pickF([], ['TESTCHLZ01'], 'AGE65-69'), ['防跌輔具 不反對']);
+assert.deepEqual(pickF([], ['TESTCHLZ01']), [], 'a muscle relaxant under 65 does not count');
 assert.deepEqual(pickF([], [], 'AGE80-89'), ['防跌輔具 不反對']);
 assert.deepEqual(pickF([], [], 'AGE70-79'), [], 'age 70-79 alone does not count');
 console.log('supplement hints passed');

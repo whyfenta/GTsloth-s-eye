@@ -1398,10 +1398,10 @@
     },
     {
       "path": "rx/supplements.json",
-      "bytes": 239158,
-      "sha256": "86dc5eb73399e0ead0135d4b1f4592fb4cdeb7b83cf11c828f624e4e1b2db211",
+      "bytes": 239682,
+      "sha256": "8df93a13187dc615524792d42d3bae250b6856114bd0036412fe159c1c16e366",
       "source": "docs/reference/supplement-hints.csv（本專案的保健提示規則表）",
-      "sourceSha256": "765cee43698a6b64d725bf404cf8b6966aa5dd250120613f01c6b723b85d5b73",
+      "sourceSha256": "c38782953e2af1c8cca2fed77ad7deb185ba91bcf6386ba0ca4b6d1e016e0d0e",
       "conversion": "scripts/rx-assets.ts：逐列檢查後原樣轉成 JSON"
     }
   ]
